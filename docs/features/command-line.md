@@ -1,0 +1,58 @@
+# Read a command line and its inputs, or say which word or input it cannot read
+
+## Behaviour
+`wisent-errors` reads its command line before it does anything: a command, its operands, its options and their values, and the product file `--product` names when the command speaks for a product. A word it cannot read refuses the command with the cause that names it, the word quoted, and nothing is done. A diagnosis input, a warnings declaration and a doctor run are refused the same way when what they read is not in the form they take, and a functionality probe that fails without saying what failed or what fixes it is refused rather than passed on. Written from `rust/src/failures/command.rs` and `rust/src/failures/cli_output.rs`.
+
+## Participants
+- the person or program that runs `wisent-errors`: names the command, its operands and options.
+- the product file `--product` names: says which product the command speaks for.
+- the functionality probes `doctor` runs.
+
+## Transitions
+### command-read
+From `invoked` to `running` when every word of the command line reads.
+- outcome `running`: the command runs with what it read; cause `success`; test `tests/telemetry/main.rs::the_command_line_says_which_word_it_cannot_read`
+- outcome `no-command`: only options, or nothing, were given; cause `command-absent`; test `tests/telemetry/main.rs::the_command_line_says_which_word_it_cannot_read`
+- outcome `unknown-command`: the first word names no command; cause `command-unknown`; test `tests/telemetry/main.rs::the_command_line_says_which_word_it_cannot_read`
+- outcome `operand-missing`: fewer operands than the command takes; cause `operand-missing`; test `tests/telemetry/consent.rs::telemetry_level_keeps_the_answer_and_asks_before_dropping_waiting_events`
+- outcome `operand-extra`: more operands than the command reads, the first extra one quoted; cause `operand-extra`; test `tests/telemetry/store.rs::telemetry_store_says_every_file_and_exports_the_queue_as_sent`
+- outcome `option-unknown`: an option the command does not take, quoted; cause `option-unknown`; test `tests/telemetry/main.rs::the_command_line_says_which_word_it_cannot_read`
+- outcome `option-value-missing`: an option that takes a value is the last word; cause `option-value-missing`; test `tests/telemetry/main.rs::the_command_line_says_which_word_it_cannot_read`
+- outcome `number-invalid`: a value that must be a whole number is not one, quoted; cause `number-invalid`; test `tests/telemetry/queued/signals.rs::telemetry_queued_signals_queues_failures_usage_and_help_counting_repeats`
+- outcome `code-unknown`: a code that is not one of the fleet's vocabulary, quoted; cause `code-unknown`; test `tests/telemetry/queued/signals.rs::telemetry_queued_signals_queues_failures_usage_and_help_counting_repeats`
+- outcome `product-unnamed`: a command that speaks for a product was given no `--product`; cause `product-unnamed`; test `tests/telemetry/main.rs::the_command_line_says_which_word_it_cannot_read`
+- outcome `product-field-invalid`: a field of the product file is not in the form it takes; cause `product-field-invalid`; test `tests/telemetry/main.rs::the_command_line_says_which_word_it_cannot_read`
+
+### input-read
+From `running` to `read` when the document a command reads is in the form it takes.
+- outcome `read`: the command goes on with the document; cause `success`; test `tests/diagnosis/main.rs::diagnosis_doctor_tries_every_functionality_and_holds_findings_to_the_errors_list`
+- outcome `shape-invalid`: a place in the document is not what the command takes there; cause `input-shape-invalid`; test `tests/diagnosis/main.rs::diagnosis_doctor_tries_every_functionality_and_holds_findings_to_the_errors_list`
+- outcome `warnings-invalid`: the warnings declarations hold problems, each named; cause `warnings-invalid`; test `tests/warnings/declaration.rs::warnings_declaration_lists_prints_and_checks_each_warning`
+
+### doctor
+From `read` to `diagnosed` when `doctor` tries every functionality once.
+- outcome `diagnosed`: every functionality tried and its findings held to the errors list; cause `success`; test `tests/diagnosis/main.rs::diagnosis_doctor_tries_every_functionality_and_holds_findings_to_the_errors_list`
+- outcome `incomplete`: problems kept the doctor from trying a functionality, each named; cause `doctor-incomplete`; test `tests/diagnosis/main.rs::diagnosis_doctor_tries_every_functionality_and_holds_findings_to_the_errors_list`
+- outcome `probe-unexplained`: a probe failed with an envelope missing what failed or what fixes it; cause `probe-failure-unexplained`; test `tests/diagnosis/main.rs::a_probe_failing_without_saying_why_is_refused`
+
+## Class questions
+### outcome-completeness
+Each transition lists its success and every refusal its causes declare.
+
+### human-in-flow
+The person who ran the command reads the refusal and runs it again with the word or input repaired; nothing waits on anyone.
+
+### every-variant
+Every command of the `wisent-errors` program reads its command line through these causes.
+
+### identity-model
+A refusal is identified by its cause's code; the word or input it names is quoted as given.
+
+### impossibility-after-attempt
+A refused command did nothing, so running it again repaired is the whole recovery.
+
+### user-alternative-path
+A refusal of an operand or an option carries the command's usage line, and `wisent-errors --product <file> telemetry help <command>` says what a command does.
+
+### observability
+Every refusal prints its sentence, its fix and its cause's code on standard error and exits with the code the catalogue declares.

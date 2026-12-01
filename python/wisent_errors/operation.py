@@ -13,7 +13,7 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from .codes import CODES, FAILURE_POINT_PATTERN, GENERIC_SENTENCES, RETRY_EXIT, USAGE_EXIT, retryable
 from .declaration import CAUSE_ID_PATTERN, FIELD_MEANINGS, SENTENCES, TEST_PATH_PATTERN
-from .template import fill, quote, template_problems, unfilled
+from .raising.template import fill, quote, template_problems, unfilled
 
 HAZARDS: Dict[str, str] = {
     "irreversible": "removes or rewrites something nothing in the product restores afterwards",

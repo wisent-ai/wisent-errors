@@ -13,10 +13,10 @@ use std::fmt;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
-use serde::de::DeserializeOwned;
-use serde::Serialize;
-use serde_json::error::Category;
-use serde_json::Value;
+use dane::FromData;
+use dane::ToData;
+use dane::Category;
+use dane::Value;
 
 use crate::failures as own;
 use crate::render::escape;
@@ -36,9 +36,7 @@ pub enum ReadJsonError {
     },
     Parse {
         path: PathBuf,
-        source: serde_json::Error,
-        /// The type the file was decoded as.
-        expected: &'static str,
+        source: dane::Error,
         bytes: usize,
         /// The line the decoder stopped at, as the file holds it.
         line_text: String,
@@ -113,10 +111,9 @@ impl ReadJsonError {
                     std::env::current_dir().map_or_else(|error| format!("a working directory that cannot be read ({error})"), |dir| dir.display().to_string()),
                 ),
             ],
-            Self::Parse { path, source, expected, bytes, line_text } => vec![
+            Self::Parse { path, source, bytes, line_text } => vec![
                 ("path", path.display().to_string()),
                 ("error", source.to_string()),
-                ("expected", (*expected).to_owned()),
                 ("bytes", bytes.to_string()),
                 ("line", source.line().to_string()),
                 ("column", source.column().to_string()),
@@ -145,7 +142,7 @@ impl std::error::Error for ReadJsonError {
 
 /// Read and decode one JSON file. The refusal names the file, what is at
 /// it, and where in it the decoder stopped.
-pub fn read_json<T: DeserializeOwned>(path: impl AsRef<Path>) -> Result<T, ReadJsonError> {
+pub fn read_json<T: FromData>(path: impl AsRef<Path>) -> Result<T, ReadJsonError> {
     let path = path.as_ref();
     let input = std::fs::read(path).map_err(|source| ReadJsonError::Read {
         path: path.to_path_buf(),
@@ -153,7 +150,7 @@ pub fn read_json<T: DeserializeOwned>(path: impl AsRef<Path>) -> Result<T, ReadJ
         directory: path.is_dir(),
         source,
     })?;
-    serde_json::from_slice(&input).map_err(|source| {
+    dane::from_slice(&input).map_err(|source| {
         // A line past the end of the file is what an empty input reports,
         // and it shows as an empty line.
         let line_text = String::from_utf8_lossy(&input)
@@ -162,7 +159,6 @@ pub fn read_json<T: DeserializeOwned>(path: impl AsRef<Path>) -> Result<T, ReadJ
             .map_or_else(String::new, str::to_owned);
         ReadJsonError::Parse {
             path: path.to_path_buf(),
-            expected: std::any::type_name::<T>(),
             bytes: input.len(),
             line_text,
             source,
@@ -170,18 +166,18 @@ pub fn read_json<T: DeserializeOwned>(path: impl AsRef<Path>) -> Result<T, ReadJ
     })
 }
 
-/// A declared cause of printing, as the serde_json error the caller's error
+/// A declared cause of printing, as the wisent-data error the caller's error
 /// type already converts from, its message the declared refusal.
-fn print_refusal(cause: &Cause, kind: io::ErrorKind, values: &[(&str, &str)]) -> serde_json::Error {
-    serde_json::Error::io(io::Error::new(kind, cause.refusal(values)))
+fn print_refusal(cause: &Cause, kind: io::ErrorKind, values: &[(&str, &str)]) -> dane::Error {
+    dane::Error::from(io::Error::new(kind, cause.refusal(values)))
 }
 
 /// Print `value` as pretty JSON, or with `text` as one `path: value` line
 /// per field, from the same document. A refusal is a declared cause of
 /// `wisent_errors.cli_output.print`.
-pub fn output<T: Serialize, E: From<serde_json::Error>>(value: &T, text: bool) -> Result<(), E> {
+pub fn output<T: ToData, E: From<dane::Error>>(value: &T, text: bool) -> Result<(), E> {
     let type_name = std::any::type_name::<T>();
-    let unrepresentable = |error: serde_json::Error| {
+    let unrepresentable = |error: dane::Error| {
         let shown = error.to_string();
         print_refusal(
             &own::CLI_OUTPUT_PRINT_DOCUMENT_UNREPRESENTABLE,
@@ -189,13 +185,13 @@ pub fn output<T: Serialize, E: From<serde_json::Error>>(value: &T, text: bool) -
             &[("type", type_name), ("error", &shown)],
         )
     };
-    let document = serde_json::to_value(value).map_err(unrepresentable)?;
+    let document = dane::to_value(value).map_err(unrepresentable)?;
     let body = if text {
         let mut lines = Vec::new();
         text_lines(&document, String::new(), &mut lines);
         lines.join("\n")
     } else {
-        serde_json::to_string_pretty(&document).map_err(unrepresentable)?
+        dane::to_string_pretty(&document).map_err(unrepresentable)?
     };
     let mut stdout = io::stdout().lock();
     writeln!(stdout, "{body}").and_then(|()| stdout.flush()).map_err(|error| {
