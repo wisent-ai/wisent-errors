@@ -52,7 +52,7 @@ public struct TelemetryProduct: Sendable, Equatable {
         }
         guard let id = value("WisentTelemetryProduct") else { return (nil, "WisentTelemetryProduct") }
         guard let app = value("WisentTelemetryAppID") else { return (nil, "WisentTelemetryAppID") }
-        let version = value("CFBundleShortVersionString") ?? "unknown"
+        guard let version = value("CFBundleShortVersionString") else { return (nil, "CFBundleShortVersionString") }
         return (TelemetryProduct(id: id, appID: app, version: version), nil)
     }
 }
@@ -102,7 +102,7 @@ public final class WisentTelemetry: @unchecked Sendable {
         }
         let text = read.object["level"] as? String ?? ""
         guard let level = TelemetryLevel(rawValue: text) else {
-            throw TelemetryError.unreadable(OwnFailures.telemetryStoreFileUnreadable.refusal([
+            throw TelemetryError.unreadable(OwnFailures.telemetryStore.refusal(OwnFailures.telemetryStoreFileUnreadable, [
                 "what": "the telemetry consent", "path": path.path,
                 "why": "level \"\(text)\" is not off, errors or usage",
                 "bytes": String(read.bytes), "product": product.id,
@@ -120,9 +120,18 @@ public final class WisentTelemetry: @unchecked Sendable {
         }
     }
 
+    /// The level that applies now: off under `DO_NOT_TRACK`, and off for a
+    /// consent file that cannot be read, whose refusal is said on stderr
+    /// instead of being taken for an unanswered question.
     private func effective() -> TelemetryLevel {
         if Self.doNotTrack { return .off }
-        return ((try? level()) ?? nil) ?? .off
+        do {
+            // fallback: an unanswered question sends nothing, the same as off.
+            return try level() ?? .off
+        } catch {
+            Self.say(error)
+            return .off
+        }
     }
 
     // MARK: Collector
@@ -142,7 +151,7 @@ public final class WisentTelemetry: @unchecked Sendable {
             return (Self.publicCollector, "wisent-errors")
         }
         guard let url = URL(string: address), Self.acceptable(url) else {
-            throw TelemetryError.collectorInvalid(OwnFailures.telemetryDeliverCollectorInvalid.refusal([
+            throw TelemetryError.collectorInvalid(OwnFailures.telemetryDeliver.refusal(OwnFailures.telemetryDeliverCollectorInvalid, [
                 "source": "WISENT_TELEMETRY_COLLECTOR_URL", "address": address,
             ]))
         }
@@ -152,7 +161,7 @@ public final class WisentTelemetry: @unchecked Sendable {
     private static func acceptable(_ url: URL) -> Bool {
         switch url.scheme {
         case "https": return url.host != nil
-        case "http": return ["127.0.0.1", "localhost", "::1"].contains(url.host ?? "")
+        case "http": return url.namesLoopback
         default: return false
         }
     }
@@ -180,7 +189,9 @@ public final class WisentTelemetry: @unchecked Sendable {
     /// command line's `signals.json`, so an app and its CLI count one run.
     private func noteFailure(_ failure: Failure) throws {
         guard let path = file("signals.json") else { throw TelemetryError.noHome }
-        var state = try readObject(path, what: "the frustration signals") ?? [:]
+        // No signals file yet: no failure was noted before.
+        var state: [String: Any] = [:]
+        if let kept = try readObject(path, what: "the frustration signals") { state = kept }
         let now = Int(Date().timeIntervalSince1970)
         let last = state["last_failure"] as? [String: Any]
         let previous = (last?["failure_point"] as? String) == failure.failurePoint ? last : nil
@@ -269,7 +280,10 @@ public final class WisentTelemetry: @unchecked Sendable {
         }
         var events: [[String: Any]] = []
         for name in names where name.hasSuffix(".json") {
-            if let event = try readObject(queue.appendingPathComponent(name), what: "a queued event") {
+            if let event = try readObject(
+                queue.appendingPathComponent(name), what: "a queued event",
+                damaged: OwnFailures.telemetryStoreQueuedEventUnreadable, refused: OwnFailures.telemetryStoreQueuedEventReadRefused)
+            {
                 events.append(event)
             }
         }

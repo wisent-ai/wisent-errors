@@ -24,7 +24,7 @@ export const ENVELOPE_BUILD = Object.freeze({
       "observed": "failure_point {quoted_point}, nothing once the whitespace around it is trimmed",
       "remedy": "pass the dotted lowercase path of the step that failed, as in 'stado.fleet.enroll'; on an error path build it with {fallback}, which records the gap in context instead of refusing",
       "exit": null,
-      "test": "tests/envelope/build.mjs::an_empty_point_is_refused"
+      "test": "tests/envelope/build.mjs::envelope_build_refuses_what_it_cannot_do_and_does_the_rest"
     },
     {
       "id": "failure-point-segment-empty",
@@ -33,9 +33,9 @@ export const ENVELOPE_BUILD = Object.freeze({
       "failed": "building the failure envelope of service {service}",
       "cause": "segment {position} of the failure point {quoted_point} is empty: two dots stand together, or a dot opens or ends it",
       "observed": "segments {segments}",
-      "remedy": "drop the extra dot, so every segment between dots holds a name, as in 'stado.fleet.enroll'; on an error path build it with {fallback}",
+      "remedy": "drop the extra dot, so every segment between dots holds a name, as {suggestion}; on an error path build it with {fallback}",
       "exit": null,
-      "test": "tests/envelope/build.mjs::an_empty_segment_is_refused"
+      "test": "tests/envelope/build.mjs::envelope_build_refuses_what_it_cannot_do_and_does_the_rest"
     },
     {
       "id": "failure-point-segment-start",
@@ -46,7 +46,7 @@ export const ENVELOPE_BUILD = Object.freeze({
       "observed": "segments {segments}",
       "remedy": "start the segment with a lowercase letter, as {suggestion}; on an error path build it with {fallback}",
       "exit": null,
-      "test": "tests/envelope/build.mjs::a_segment_starting_with_no_letter_is_refused"
+      "test": "tests/envelope/build.mjs::envelope_build_refuses_what_it_cannot_do_and_does_the_rest"
     },
     {
       "id": "failure-point-character",
@@ -57,7 +57,7 @@ export const ENVELOPE_BUILD = Object.freeze({
       "observed": "segments {segments}",
       "remedy": "write the point in lowercase letters, digits and single '-' or '_', as {suggestion}; on an error path build it with {fallback}",
       "exit": null,
-      "test": "tests/envelope/build.mjs::a_character_outside_the_grammar_is_refused"
+      "test": "tests/envelope/build.mjs::envelope_build_refuses_what_it_cannot_do_and_does_the_rest"
     },
     {
       "id": "failure-point-separator",
@@ -68,7 +68,7 @@ export const ENVELOPE_BUILD = Object.freeze({
       "observed": "segments {segments}",
       "remedy": "keep one '-' or '_' between two words of a segment, as {suggestion}; on an error path build it with {fallback}",
       "exit": null,
-      "test": "tests/envelope/build.mjs::a_dangling_separator_is_refused"
+      "test": "tests/envelope/build.mjs::envelope_build_refuses_what_it_cannot_do_and_does_the_rest"
     },
     {
       "id": "service-absent",
@@ -79,7 +79,7 @@ export const ENVELOPE_BUILD = Object.freeze({
       "observed": "service {quoted_service}, nothing once the whitespace around it is trimmed",
       "remedy": "pass the name of the component raising it, as in 'stado'; on an error path build it with {fallback}, which records the gap in context",
       "exit": null,
-      "test": "tests/envelope/build.mjs::an_empty_service_is_refused"
+      "test": "tests/envelope/build.mjs::envelope_build_refuses_what_it_cannot_do_and_does_the_rest"
     },
     {
       "id": "field-not-text",
@@ -88,9 +88,9 @@ export const ENVELOPE_BUILD = Object.freeze({
       "failed": "building the failure envelope at {point}",
       "cause": "{field} is {kind}, not text, so the envelope could not carry it as written",
       "observed": "{field} {shown}",
-      "remedy": "pass {field} as a string; an error from the layer below goes in as its message, as in String(error.message)",
+      "remedy": "pass {field} as a string; an error from the layer below goes in as its message, as in {conversion}",
       "exit": null,
-      "test": "tests/envelope/build.mjs::a_field_that_is_not_text_is_refused"
+      "test": "tests/envelope/build.mjs::envelope_build_refuses_what_it_cannot_do_and_does_the_rest"
     },
     {
       "id": "code-off-catalogue",
@@ -101,7 +101,7 @@ export const ENVELOPE_BUILD = Object.freeze({
       "observed": "the catalogue's codes are {codes}",
       "remedy": "pass one of the catalogue's codes; on a wire boundary read it with {coerce}, which keeps an unknown code as the fallback",
       "exit": null,
-      "test": "tests/envelope/build.mjs::an_off_catalogue_code_is_refused"
+      "test": "tests/envelope/build.mjs::envelope_build_refuses_what_it_cannot_do_and_does_the_rest"
     },
     {
       "id": "detail-blank",
@@ -112,7 +112,7 @@ export const ENVELOPE_BUILD = Object.freeze({
       "observed": "detail {quoted_detail}",
       "remedy": "pass the reason the layer below gave, or leave detail out, which writes null",
       "exit": null,
-      "test": "tests/envelope/build.mjs::a_blank_detail_is_refused"
+      "test": "tests/envelope/build.mjs::envelope_build_refuses_what_it_cannot_do_and_does_the_rest"
     }
   ]
 });

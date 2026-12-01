@@ -1,0 +1,284 @@
+//! The names this product's tests use, as `{{own.program}} product name sync`
+//! renders them from wisent-names.json into tests/support/names.rs. Edit the
+//! template beside it; sync writes names.rs again after every rename.
+//!
+//! A test names its product, its program, its environment prefix, its state
+//! directory, its binary and every product it reaches only from here. The
+//! root of each test target includes this file once (`#[path =
+//! "../support/names.rs"] mod names;`, the path from that root to this file),
+//! since its macros are the crate's, and reads `crate::names::PROGRAM` and its
+//! kind at run time, `crate::own_program!()` and its kind where the compiler
+//! joins literals (`concat!`), and `crate::own_bin!()` for the program's path.
+//! No test writes a product's name, names the product's own crate or hands
+//! the compiler a name (`env!("CARGO_BIN_EXE_<program>")`): a rename
+//! re-renders this one file and reaches every test.
+#![allow(dead_code)]
+
+/// The product's id in the catalog (`own.id`).
+pub const ID: &str = crate::own_id!();
+/// The product's display name (`own.name`), as prose writes it.
+pub const NAME: &str = crate::own_name!();
+/// The program's name (`own.program`), as every command line writes it.
+pub const PROGRAM: &str = crate::own_program!();
+/// The directory under the home or a workspace holding the product's state
+/// (`own.state_directory`).
+pub const STATE_DIRECTORY: &str = crate::own_state_directory!();
+/// The prefix of every environment variable the product reads
+/// (`own.environment_prefix`).
+pub const ENVIRONMENT_PREFIX: &str = crate::own_environment_prefix!();
+/// The product's site (`own.site`), with its scheme and no trailing slash.
+pub const SITE: &str = crate::own_site!();
+/// The product's site without its scheme (`own.address`).
+pub const ADDRESS: &str = crate::own_address!();
+/// The label of the product's service unit (`own.unit_label`).
+pub const UNIT_LABEL: &str = crate::own_unit_label!();
+/// The product's GitHub repository, `owner/name` (`own.owner_repository`).
+pub const OWNER_REPOSITORY: &str = crate::own_owner_repository!();
+
+/// The full name of the environment variable `suffix` names:
+/// `variable("ATTACH_LOG")` is the prefix followed by `ATTACH_LOG`.
+pub fn variable(suffix: &str) -> String {
+    format!("{ENVIRONMENT_PREFIX}{suffix}")
+}
+
+/// `suffix` under the program's state directory, as the relative path
+/// `<state directory>/<suffix>` a message names.
+pub fn state_path(suffix: &str) -> String {
+    format!("{STATE_DIRECTORY}/{suffix}")
+}
+
+/// The page `path` of the product's site, `<site>/<path>`.
+pub fn page(path: &str) -> String {
+    format!("{SITE}/{path}")
+}
+
+/// [`ID`] as a literal, for `concat!`.
+#[macro_export]
+macro_rules! own_id {
+    () => {
+        "{{own.id}}"
+    };
+}
+
+/// [`NAME`] as a literal, for `concat!`.
+#[macro_export]
+macro_rules! own_name {
+    () => {
+        "{{own.name}}"
+    };
+}
+
+/// [`PROGRAM`] as a literal, for `concat!`.
+#[macro_export]
+macro_rules! own_program {
+    () => {
+        "{{own.program}}"
+    };
+}
+
+/// [`STATE_DIRECTORY`] as a literal, for `concat!`.
+#[macro_export]
+macro_rules! own_state_directory {
+    () => {
+        "{{own.state_directory}}"
+    };
+}
+
+/// [`ENVIRONMENT_PREFIX`] as a literal, for `concat!`.
+#[macro_export]
+macro_rules! own_environment_prefix {
+    () => {
+        "{{own.environment_prefix}}"
+    };
+}
+
+/// [`SITE`] as a literal, for `concat!`.
+#[macro_export]
+macro_rules! own_site {
+    () => {
+        "{{own.site}}"
+    };
+}
+
+/// [`ADDRESS`] as a literal, for `concat!`.
+#[macro_export]
+macro_rules! own_address {
+    () => {
+        "{{own.address}}"
+    };
+}
+
+/// [`UNIT_LABEL`] as a literal, for `concat!`.
+#[macro_export]
+macro_rules! own_unit_label {
+    () => {
+        "{{own.unit_label}}"
+    };
+}
+
+/// [`OWNER_REPOSITORY`] as a literal, for `concat!`.
+#[macro_export]
+macro_rules! own_owner_repository {
+    () => {
+        "{{own.owner_repository}}"
+    };
+}
+
+// The names of the products the record relates (`products.<id>.*`), each a
+// macro expanding to one literal, for text that names them: `concat!` in a
+// `static` or a `const`, or a named argument of `format!`
+// (`format!("{skarbiec} ...", skarbiec = crate::product_skarbiec_name!())`).
+
+/// {{products.brama.name}}'s id (`products.brama.id`).
+#[macro_export]
+macro_rules! product_brama_id { () => { "{{products.brama.id}}" }; }
+/// {{products.brama.name}}'s display name (`products.brama.name`).
+#[macro_export]
+macro_rules! product_brama_name { () => { "{{products.brama.name}}" }; }
+/// {{products.brama.name}}'s program (`products.brama.program`).
+#[macro_export]
+macro_rules! product_brama_program { () => { "{{products.brama.program}}" }; }
+/// The prefix of {{products.brama.name}}'s environment variables (`products.brama.environment_prefix`).
+#[macro_export]
+macro_rules! product_brama_environment_prefix { () => { "{{products.brama.environment_prefix}}" }; }
+/// {{products.brama.name}}'s site (`products.brama.site`).
+#[macro_export]
+macro_rules! product_brama_site { () => { "{{products.brama.site}}" }; }
+/// {{products.brama.name}}'s state directory (`products.brama.state_directory`).
+#[macro_export]
+macro_rules! product_brama_state_directory { () => { "{{products.brama.state_directory}}" }; }
+/// The label of {{products.brama.name}}'s service unit (`products.brama.unit_label`).
+#[macro_export]
+macro_rules! product_brama_unit_label { () => { "{{products.brama.unit_label}}" }; }
+
+// The router under its role (`products.brama.*`), for a test that names it
+// (`format!("{name}.dispatch", name = crate::product_router_name!())`).
+
+/// The router's id (`products.brama.id`).
+#[macro_export]
+macro_rules! product_router_id { () => { "{{products.brama.id}}" }; }
+/// The router's display name (`products.brama.name`).
+#[macro_export]
+macro_rules! product_router_name { () => { "{{products.brama.name}}" }; }
+/// The router's program (`products.brama.program`).
+#[macro_export]
+macro_rules! product_router_program { () => { "{{products.brama.program}}" }; }
+
+/// {{products.jeden.name}}'s id (`products.jeden.id`).
+#[macro_export]
+macro_rules! product_jeden_id { () => { "{{products.jeden.id}}" }; }
+/// {{products.jeden.name}}'s display name (`products.jeden.name`).
+#[macro_export]
+macro_rules! product_jeden_name { () => { "{{products.jeden.name}}" }; }
+/// {{products.jeden.name}}'s program (`products.jeden.program`).
+#[macro_export]
+macro_rules! product_jeden_program { () => { "{{products.jeden.program}}" }; }
+/// The prefix of {{products.jeden.name}}'s environment variables (`products.jeden.environment_prefix`).
+#[macro_export]
+macro_rules! product_jeden_environment_prefix { () => { "{{products.jeden.environment_prefix}}" }; }
+/// {{products.jeden.name}}'s site (`products.jeden.site`).
+#[macro_export]
+macro_rules! product_jeden_site { () => { "{{products.jeden.site}}" }; }
+/// {{products.jeden.name}}'s state directory (`products.jeden.state_directory`).
+#[macro_export]
+macro_rules! product_jeden_state_directory { () => { "{{products.jeden.state_directory}}" }; }
+/// The label of {{products.jeden.name}}'s service unit (`products.jeden.unit_label`).
+#[macro_export]
+macro_rules! product_jeden_unit_label { () => { "{{products.jeden.unit_label}}" }; }
+
+/// {{products.oko.name}}'s id (`products.oko.id`).
+#[macro_export]
+macro_rules! product_oko_id { () => { "{{products.oko.id}}" }; }
+/// {{products.oko.name}}'s display name (`products.oko.name`).
+#[macro_export]
+macro_rules! product_oko_name { () => { "{{products.oko.name}}" }; }
+/// {{products.oko.name}}'s program (`products.oko.program`).
+#[macro_export]
+macro_rules! product_oko_program { () => { "{{products.oko.program}}" }; }
+/// The prefix of {{products.oko.name}}'s environment variables (`products.oko.environment_prefix`).
+#[macro_export]
+macro_rules! product_oko_environment_prefix { () => { "{{products.oko.environment_prefix}}" }; }
+/// {{products.oko.name}}'s site (`products.oko.site`).
+#[macro_export]
+macro_rules! product_oko_site { () => { "{{products.oko.site}}" }; }
+/// {{products.oko.name}}'s state directory (`products.oko.state_directory`).
+#[macro_export]
+macro_rules! product_oko_state_directory { () => { "{{products.oko.state_directory}}" }; }
+/// The label of {{products.oko.name}}'s service unit (`products.oko.unit_label`).
+#[macro_export]
+macro_rules! product_oko_unit_label { () => { "{{products.oko.unit_label}}" }; }
+
+/// {{products.skarbiec.name}}'s id (`products.skarbiec.id`).
+#[macro_export]
+macro_rules! product_skarbiec_id { () => { "{{products.skarbiec.id}}" }; }
+/// {{products.skarbiec.name}}'s display name (`products.skarbiec.name`).
+#[macro_export]
+macro_rules! product_skarbiec_name { () => { "{{products.skarbiec.name}}" }; }
+/// {{products.skarbiec.name}}'s program (`products.skarbiec.program`).
+#[macro_export]
+macro_rules! product_skarbiec_program { () => { "{{products.skarbiec.program}}" }; }
+/// The prefix of {{products.skarbiec.name}}'s environment variables (`products.skarbiec.environment_prefix`).
+#[macro_export]
+macro_rules! product_skarbiec_environment_prefix { () => { "{{products.skarbiec.environment_prefix}}" }; }
+/// {{products.skarbiec.name}}'s site (`products.skarbiec.site`).
+#[macro_export]
+macro_rules! product_skarbiec_site { () => { "{{products.skarbiec.site}}" }; }
+/// {{products.skarbiec.name}}'s state directory (`products.skarbiec.state_directory`).
+#[macro_export]
+macro_rules! product_skarbiec_state_directory { () => { "{{products.skarbiec.state_directory}}" }; }
+/// The label of {{products.skarbiec.name}}'s service unit (`products.skarbiec.unit_label`).
+#[macro_export]
+macro_rules! product_skarbiec_unit_label { () => { "{{products.skarbiec.unit_label}}" }; }
+
+/// {{products.tama.name}}'s id (`products.tama.id`).
+#[macro_export]
+macro_rules! product_tama_id { () => { "{{products.tama.id}}" }; }
+/// {{products.tama.name}}'s display name (`products.tama.name`).
+#[macro_export]
+macro_rules! product_tama_name { () => { "{{products.tama.name}}" }; }
+/// {{products.tama.name}}'s program (`products.tama.program`).
+#[macro_export]
+macro_rules! product_tama_program { () => { "{{products.tama.program}}" }; }
+/// The prefix of {{products.tama.name}}'s environment variables (`products.tama.environment_prefix`).
+#[macro_export]
+macro_rules! product_tama_environment_prefix { () => { "{{products.tama.environment_prefix}}" }; }
+/// {{products.tama.name}}'s site (`products.tama.site`).
+#[macro_export]
+macro_rules! product_tama_site { () => { "{{products.tama.site}}" }; }
+/// {{products.tama.name}}'s state directory (`products.tama.state_directory`).
+#[macro_export]
+macro_rules! product_tama_state_directory { () => { "{{products.tama.state_directory}}" }; }
+/// The label of {{products.tama.name}}'s service unit (`products.tama.unit_label`).
+#[macro_export]
+macro_rules! product_tama_unit_label { () => { "{{products.tama.unit_label}}" }; }
+
+/// {{products.weles.name}}'s id (`products.weles.id`).
+#[macro_export]
+macro_rules! product_weles_id { () => { "{{products.weles.id}}" }; }
+/// {{products.weles.name}}'s display name (`products.weles.name`).
+#[macro_export]
+macro_rules! product_weles_name { () => { "{{products.weles.name}}" }; }
+/// {{products.weles.name}}'s program (`products.weles.program`).
+#[macro_export]
+macro_rules! product_weles_program { () => { "{{products.weles.program}}" }; }
+/// The prefix of {{products.weles.name}}'s environment variables (`products.weles.environment_prefix`).
+#[macro_export]
+macro_rules! product_weles_environment_prefix { () => { "{{products.weles.environment_prefix}}" }; }
+/// {{products.weles.name}}'s site (`products.weles.site`).
+#[macro_export]
+macro_rules! product_weles_site { () => { "{{products.weles.site}}" }; }
+/// {{products.weles.name}}'s state directory (`products.weles.state_directory`).
+#[macro_export]
+macro_rules! product_weles_state_directory { () => { "{{products.weles.state_directory}}" }; }
+/// The label of {{products.weles.name}}'s service unit (`products.weles.unit_label`).
+#[macro_export]
+macro_rules! product_weles_unit_label { () => { "{{products.weles.unit_label}}" }; }
+
+/// The path of the product's program as its test targets build it, for
+/// `Command::new`.
+#[macro_export]
+macro_rules! own_bin {
+    () => {
+        env!("CARGO_BIN_EXE_{{own.program}}")
+    };
+}

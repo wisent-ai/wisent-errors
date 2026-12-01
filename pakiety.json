@@ -1,0 +1,379 @@
+{
+  "format": "kompilator/pakiety 1",
+  "packages": [
+    {
+      "bins": [],
+      "build_script": null,
+      "edition": "2024",
+      "examples": [],
+      "features": {
+        "preserve_order": [],
+        "serde": [
+          "dep:serde"
+        ]
+      },
+      "id": "wisent-data 0.1.0",
+      "lib": {
+        "crate": "wisent_data",
+        "crate_types": [
+          "lib"
+        ],
+        "edition": "2024",
+        "path": "src/lib.rs",
+        "proc_macro": false
+      },
+      "links": null,
+      "member": false,
+      "metadata": {
+        "description": "Records to and from documents: a value tree, JSON read and written, and the ToData and FromData traits records derive"
+      },
+      "name": "wisent-data",
+      "source": {
+        "dir": "data",
+        "git": "https://github.com/wisent-ai/wisent-formats"
+      },
+      "tests": [],
+      "units": {
+        "target": {
+          "dependencies": [
+            {
+              "alias": "dane_makra",
+              "kind": "normal",
+              "package": "wisent-data-derive 0.1.0",
+              "platform": null
+            }
+          ],
+          "features": []
+        }
+      },
+      "version": "0.1.0"
+    },
+    {
+      "bins": [],
+      "build_script": null,
+      "edition": "2024",
+      "examples": [],
+      "features": {},
+      "id": "wisent-data-derive 0.1.0",
+      "lib": {
+        "crate": "wisent_data_derive",
+        "crate_types": [],
+        "edition": "2024",
+        "path": "src/lib.rs",
+        "proc_macro": true
+      },
+      "links": null,
+      "member": false,
+      "metadata": {
+        "description": "The ToData and FromData derives of wisent-data"
+      },
+      "name": "wisent-data-derive",
+      "source": {
+        "dir": "data/derive",
+        "git": "https://github.com/wisent-ai/wisent-formats"
+      },
+      "tests": [],
+      "units": {
+        "host": {
+          "dependencies": [
+            {
+              "alias": "tokeny",
+              "kind": "normal",
+              "package": "wisent-derive-tokens 0.1.0",
+              "platform": null
+            }
+          ],
+          "features": []
+        }
+      },
+      "version": "0.1.0"
+    },
+    {
+      "bins": [],
+      "build_script": null,
+      "edition": "2024",
+      "examples": [],
+      "features": {},
+      "id": "wisent-derive-tokens 0.1.0",
+      "lib": {
+        "crate": "wisent_derive_tokens",
+        "crate_types": [
+          "lib"
+        ],
+        "edition": "2024",
+        "path": "src/lib.rs",
+        "proc_macro": false
+      },
+      "links": null,
+      "member": false,
+      "metadata": {
+        "description": "A derive input read from its tokens without a parser crate, for the derives of wisent-args and wisent-data"
+      },
+      "name": "wisent-derive-tokens",
+      "source": {
+        "dir": "derive-tokens",
+        "git": "https://github.com/wisent-ai/wisent-formats"
+      },
+      "tests": [],
+      "units": {
+        "host": {
+          "dependencies": [],
+          "features": []
+        }
+      },
+      "version": "0.1.0"
+    },
+    {
+      "bins": [
+        {
+          "name": "wisent-errors",
+          "path": "src/bin/wisent-errors/main.rs",
+          "required_features": [
+            "cli-output",
+            "telemetry",
+            "diagnosis"
+          ]
+        }
+      ],
+      "build_script": null,
+      "edition": "2021",
+      "examples": [],
+      "features": {
+        "cli-output": [
+          "dep:serde",
+          "dep:serde_json"
+        ],
+        "diagnosis": [
+          "dep:serde_json"
+        ],
+        "telemetry": [
+          "dep:serde_json",
+          "dep:ureq",
+          "dep:getrandom",
+          "dep:stado-wait",
+          "dep:chrono"
+        ]
+      },
+      "id": "wisent-errors 2.6.38",
+      "lib": {
+        "crate": "wisent_errors",
+        "crate_types": [
+          "lib"
+        ],
+        "edition": "2021",
+        "path": "src/lib.rs",
+        "proc_macro": false
+      },
+      "links": null,
+      "member": true,
+      "metadata": {
+        "description": "The Wisent failure envelope: one vocabulary, one shape, one place to look it up.",
+        "license": "Apache-2.0",
+        "repository": "https://github.com/wisent-ai/wisent-errors"
+      },
+      "name": "wisent-errors",
+      "source": {
+        "path": "rust"
+      },
+      "tests": [
+        {
+          "harness": true,
+          "kind": "integration",
+          "name": "warnings",
+          "path": "../tests/warnings/declaration.rs",
+          "required_features": [
+            "cli-output",
+            "telemetry",
+            "diagnosis"
+          ]
+        },
+        {
+          "harness": true,
+          "kind": "integration",
+          "name": "declaration",
+          "path": "../tests/declaration/placeholders.rs",
+          "required_features": []
+        },
+        {
+          "harness": true,
+          "kind": "integration",
+          "name": "envelope",
+          "path": "../tests/envelope/build.rs",
+          "required_features": []
+        },
+        {
+          "harness": true,
+          "kind": "integration",
+          "name": "declared",
+          "path": "../tests/declared/raise.rs",
+          "required_features": []
+        },
+        {
+          "harness": true,
+          "kind": "integration",
+          "name": "cli-output-read",
+          "path": "../tests/cli-output/read_json.rs",
+          "required_features": [
+            "cli-output"
+          ]
+        },
+        {
+          "harness": true,
+          "kind": "integration",
+          "name": "cli-output-print",
+          "path": "../tests/cli-output/print.rs",
+          "required_features": [
+            "cli-output"
+          ]
+        },
+        {
+          "harness": true,
+          "kind": "integration",
+          "name": "telemetry",
+          "path": "../tests/telemetry/main.rs",
+          "required_features": [
+            "cli-output",
+            "telemetry",
+            "diagnosis"
+          ]
+        },
+        {
+          "harness": true,
+          "kind": "integration",
+          "name": "diagnosis",
+          "path": "../tests/diagnosis/main.rs",
+          "required_features": [
+            "cli-output",
+            "telemetry",
+            "diagnosis"
+          ]
+        },
+        {
+          "harness": true,
+          "kind": "integration",
+          "name": "errors",
+          "path": "../tests/errors/page.rs",
+          "required_features": [
+            "cli-output",
+            "telemetry",
+            "diagnosis"
+          ]
+        }
+      ],
+      "units": {
+        "target": {
+          "dependencies": [
+            {
+              "alias": "czas",
+              "kind": "dev",
+              "package": "wisent-time 0.1.0",
+              "platform": null
+            },
+            {
+              "alias": "dane",
+              "kind": "normal",
+              "package": "wisent-data 0.1.0",
+              "platform": null
+            },
+            {
+              "alias": "system",
+              "kind": "normal",
+              "package": "wisent-os 0.1.0",
+              "platform": null
+            }
+          ],
+          "features": [
+            "cli-output",
+            "diagnosis"
+          ]
+        }
+      },
+      "version": "2.6.38"
+    },
+    {
+      "bins": [],
+      "build_script": null,
+      "edition": "2024",
+      "examples": [],
+      "features": {},
+      "id": "wisent-os 0.1.0",
+      "lib": {
+        "crate": "wisent_os",
+        "crate_types": [
+          "lib"
+        ],
+        "edition": "2024",
+        "path": "src/lib.rs",
+        "proc_macro": false
+      },
+      "links": null,
+      "member": false,
+      "metadata": {
+        "description": "What Wisent programs ask of macOS and Linux: home and data directories, the host name, mapped files, stop signals, process memory, random bytes, scratch files, the trash and file watching"
+      },
+      "name": "wisent-os",
+      "source": {
+        "dir": "os",
+        "git": "https://github.com/wisent-ai/wisent-formats"
+      },
+      "tests": [],
+      "units": {
+        "target": {
+          "dependencies": [
+            {
+              "alias": "czas",
+              "kind": "normal",
+              "package": "wisent-time 0.1.0",
+              "platform": "cfg(target_os = \"linux\")"
+            }
+          ],
+          "features": []
+        }
+      },
+      "version": "0.1.0"
+    },
+    {
+      "bins": [],
+      "build_script": null,
+      "edition": "2024",
+      "examples": [],
+      "features": {},
+      "id": "wisent-time 0.1.0",
+      "lib": {
+        "crate": "wisent_time",
+        "crate_types": [
+          "lib"
+        ],
+        "edition": "2024",
+        "path": "src/lib.rs",
+        "proc_macro": false
+      },
+      "links": null,
+      "member": false,
+      "metadata": {
+        "description": "Wisent's dates, times, moments, zones (the IANA database carried) and periods"
+      },
+      "name": "wisent-time",
+      "source": {
+        "dir": "time",
+        "git": "https://github.com/wisent-ai/wisent-formats"
+      },
+      "tests": [],
+      "units": {
+        "target": {
+          "dependencies": [
+            {
+              "alias": "dane",
+              "kind": "normal",
+              "package": "wisent-data 0.1.0",
+              "platform": null
+            }
+          ],
+          "features": []
+        }
+      },
+      "version": "0.1.0"
+    }
+  ],
+  "profile": {}
+}

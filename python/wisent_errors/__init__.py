@@ -11,9 +11,9 @@ from __future__ import annotations
 import re
 from typing import Any, Mapping, Optional
 
-from .refusal import DeclaredError, checked_envelope_fields, point_flaw
+from .raising.refusal import DeclaredError, checked_envelope_fields, point_flaw
 from .operation import Cause, Operation, Warning, catalogue_problems
-from .template import fill, placeholders, template_problems, unfilled
+from .raising.template import fill, placeholders, template_problems, unfilled
 from .codes import (
     CODES,
     FAILURE_POINT_PATTERN,

@@ -15,7 +15,7 @@ pub static ENVELOPE_BUILD_FAILURE_POINT_ABSENT: Cause = Cause {
     cause: "the failure point is empty, so the envelope would not say where it broke",
     observed: "failure_point {quoted_point}, nothing once the whitespace around it is trimmed",
     remedy: "pass the dotted lowercase path of the step that failed, as in 'stado.fleet.enroll'; on an error path build it with {fallback}, which records the gap in context instead of refusing",
-    test: "tests/envelope/build.rs::an_empty_point_is_refused",
+    test: "tests/envelope/build.rs::envelope_build_refuses_what_it_cannot_do_and_does_the_rest",
 };
 
 pub static ENVELOPE_BUILD_FAILURE_POINT_SEGMENT_EMPTY: Cause = Cause {
@@ -26,8 +26,8 @@ pub static ENVELOPE_BUILD_FAILURE_POINT_SEGMENT_EMPTY: Cause = Cause {
     failed: "building the failure envelope of service {service}",
     cause: "segment {position} of the failure point {quoted_point} is empty: two dots stand together, or a dot opens or ends it",
     observed: "segments {segments}",
-    remedy: "drop the extra dot, so every segment between dots holds a name, as in 'stado.fleet.enroll'; on an error path build it with {fallback}",
-    test: "tests/envelope/build.rs::an_empty_segment_is_refused",
+    remedy: "drop the extra dot, so every segment between dots holds a name, as {suggestion}; on an error path build it with {fallback}",
+    test: "tests/envelope/build.rs::envelope_build_refuses_what_it_cannot_do_and_does_the_rest",
 };
 
 pub static ENVELOPE_BUILD_FAILURE_POINT_SEGMENT_START: Cause = Cause {
@@ -39,7 +39,7 @@ pub static ENVELOPE_BUILD_FAILURE_POINT_SEGMENT_START: Cause = Cause {
     cause: "segment {position} of the failure point {quoted_point}, {quoted_segment}, starts with {quoted_character}, and a segment starts with a lowercase letter",
     observed: "segments {segments}",
     remedy: "start the segment with a lowercase letter, as {suggestion}; on an error path build it with {fallback}",
-    test: "tests/envelope/build.rs::a_segment_starting_with_no_letter_is_refused",
+    test: "tests/envelope/build.rs::envelope_build_refuses_what_it_cannot_do_and_does_the_rest",
 };
 
 pub static ENVELOPE_BUILD_FAILURE_POINT_CHARACTER: Cause = Cause {
@@ -51,7 +51,7 @@ pub static ENVELOPE_BUILD_FAILURE_POINT_CHARACTER: Cause = Cause {
     cause: "segment {position} of the failure point {quoted_point}, {quoted_segment}, holds {quoted_character}, which is not a lowercase letter, a digit, '-' or '_'",
     observed: "segments {segments}",
     remedy: "write the point in lowercase letters, digits and single '-' or '_', as {suggestion}; on an error path build it with {fallback}",
-    test: "tests/envelope/build.rs::a_character_outside_the_grammar_is_refused",
+    test: "tests/envelope/build.rs::envelope_build_refuses_what_it_cannot_do_and_does_the_rest",
 };
 
 pub static ENVELOPE_BUILD_FAILURE_POINT_SEPARATOR: Cause = Cause {
@@ -63,7 +63,7 @@ pub static ENVELOPE_BUILD_FAILURE_POINT_SEPARATOR: Cause = Cause {
     cause: "segment {position} of the failure point {quoted_point}, {quoted_segment}, ends with a separator or holds two together, and '-' and '_' only join two words",
     observed: "segments {segments}",
     remedy: "keep one '-' or '_' between two words of a segment, as {suggestion}; on an error path build it with {fallback}",
-    test: "tests/envelope/build.rs::a_dangling_separator_is_refused",
+    test: "tests/envelope/build.rs::envelope_build_refuses_what_it_cannot_do_and_does_the_rest",
 };
 
 pub static ENVELOPE_BUILD_SERVICE_ABSENT: Cause = Cause {
@@ -75,7 +75,7 @@ pub static ENVELOPE_BUILD_SERVICE_ABSENT: Cause = Cause {
     cause: "the service is empty, so the envelope would not say which component failed",
     observed: "service {quoted_service}, nothing once the whitespace around it is trimmed",
     remedy: "pass the name of the component raising it, as in 'stado'; on an error path build it with {fallback}, which records the gap in context",
-    test: "tests/envelope/build.rs::an_empty_service_is_refused",
+    test: "tests/envelope/build.rs::envelope_build_refuses_what_it_cannot_do_and_does_the_rest",
 };
 
 pub static ENVELOPE_BUILD: Operation = Operation {
