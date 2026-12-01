@@ -20,7 +20,7 @@ final class TelemetryTests: XCTestCase {
         // collector it would go to the public one. Port 9 is the IANA discard
         // port, which nothing on a test machine answers, so a case that does
         // not name the real collector sends nowhere.
-        setenv("WISENT_TELEMETRY_COLLECTOR_URL", "http://127.0.0.1:9/api/analytics/mobile/collect", 1)
+        setenv("WISENT_TELEMETRY_COLLECTOR_URL", TelemetryCase.nothingListens, 1)
         unsetenv("DO_NOT_TRACK")
     }
 
@@ -47,27 +47,27 @@ final class TelemetryTests: XCTestCase {
         return collector
     }
 
-    private func settle(_ telemetry: WisentTelemetry, _ report: Failure) {
+    private func settle(_ telemetry: WisentTelemetry, _ report: Failure) async {
         let done = expectation(description: "the report settled")
         telemetry.failure(report) { done.fulfill() }
-        wait(for: [done], timeout: 60)
+        await fulfillment(of: [done])
     }
 
-    func testNothingIsQueuedBeforeTheUserAnswers() throws {
+    func testNothingIsQueuedBeforeTheUserAnswers() async throws {
         let telemetry = telemetry(app: "wisent-errors-test-desktop")
-        settle(telemetry, failure())
+        await settle(telemetry, failure())
         XCTAssertEqual(telemetry.status()["level"] as? String, "unanswered")
         XCTAssertEqual(try telemetry.queued().count, 0)
     }
 
-    func testTheCommandLinesConsentIsTheAppsConsent() throws {
+    func testTheCommandLinesConsentIsTheAppsConsent() async throws {
         let state = root.appendingPathComponent("state")
         try FileManager.default.createDirectory(at: state, withIntermediateDirectories: true)
         try Data(#"{"level":"errors","answered_at":"2000-01-01T00:00:00Z"}"#.utf8)
             .write(to: state.appendingPathComponent("consent.json"))
         let telemetry = telemetry(app: "wisent-errors-test-desktop")
         XCTAssertEqual(try telemetry.level(), .errors)
-        settle(telemetry, failure())
+        await settle(telemetry, failure())
         let queued = try telemetry.queued()
         XCTAssertEqual(queued.count, 1)
         let properties = queued[0]["properties"] as? [String: Any]
@@ -81,7 +81,7 @@ final class TelemetryTests: XCTestCase {
         setenv("WISENT_TELEMETRY_COLLECTOR_URL", try collector(), 1)
         let telemetry = telemetry(app: "wisent-errors-test-undeclared")
         try telemetry.setLevel(.errors)
-        settle(telemetry, failure())
+        await settle(telemetry, failure())
         let delivered = await telemetry.flush()
         XCTAssertEqual(delivered.sent, 0)
         XCTAssertEqual(delivered.remaining, 1)
@@ -100,7 +100,7 @@ final class TelemetryTests: XCTestCase {
         // declares reaches the store that fails.
         let telemetry = telemetry(app: app)
         try telemetry.setLevel(.errors)
-        settle(telemetry, failure())
+        await settle(telemetry, failure())
         let delivered = await telemetry.flush()
         XCTAssertEqual(delivered.sent, 0)
         XCTAssertEqual(delivered.remaining, 1)
@@ -111,14 +111,14 @@ final class TelemetryTests: XCTestCase {
         XCTAssertEqual(try telemetry.queued().count, 1)
     }
 
-    func testTheSameFailureAgainIsARepeatCountedInARow() throws {
+    func testTheSameFailureAgainIsARepeatCountedInARow() async throws {
         // The discard port: the flush each failure starts keeps the events.
-        setenv("WISENT_TELEMETRY_COLLECTOR_URL", "http://127.0.0.1:9/api/analytics/mobile/collect", 1)
+        setenv("WISENT_TELEMETRY_COLLECTOR_URL", TelemetryCase.nothingListens, 1)
         let telemetry = telemetry(app: "wisent-errors-test-desktop")
         try telemetry.setLevel(.errors)
-        settle(telemetry, failure())
-        settle(telemetry, failure())
-        settle(telemetry, failure())
+        await settle(telemetry, failure())
+        await settle(telemetry, failure())
+        await settle(telemetry, failure())
         let repeats = try telemetry.queued().filter { $0["eventName"] as? String == "frustration.repeat_failure" }
         XCTAssertEqual(repeats.count, 2)
         let counts = Set(repeats.compactMap { ($0["properties"] as? [String: Any])?["consecutive"] as? Int })
@@ -126,10 +126,10 @@ final class TelemetryTests: XCTestCase {
         XCTAssertTrue(repeats.allSatisfy { ($0["properties"] as? [String: Any])?["failure_point"] as? String == "wisent-errors-test.pairs.import" })
     }
 
-    func testTurningOffDropsWhatWaits() throws {
+    func testTurningOffDropsWhatWaits() async throws {
         let telemetry = telemetry(app: "wisent-errors-test-desktop")
         try telemetry.setLevel(.errors)
-        settle(telemetry, failure())
+        await settle(telemetry, failure())
         try telemetry.setLevel(.off)
         XCTAssertEqual(try telemetry.queued().count, 0)
     }
@@ -142,7 +142,7 @@ final class TelemetryTests: XCTestCase {
         }
     }
 
-    func testAnUnwritableDirectoryIsNamedAndNothingIsLostSilently() throws {
+    func testAnUnwritableDirectoryIsNamedAndNothingIsLostSilently() async throws {
         let blocker = root.appendingPathComponent("a-file")
         try Data("not a directory".utf8).write(to: blocker)
         let telemetry = WisentTelemetry(
@@ -152,10 +152,10 @@ final class TelemetryTests: XCTestCase {
             XCTAssertTrue("\(error)".contains("a-file"), "the directory is named: \(error)")
             XCTAssertTrue("\(error)".contains("WISENT_TELEMETRY_HOME"), "the fix names the variable: \(error)")
         }
-        settle(telemetry, failure())
+        await settle(telemetry, failure())
     }
 
-    func testADamagedConsentFileIsRefusedAndNothingIsSent() throws {
+    func testADamagedConsentFileIsRefusedAndNothingIsSent() async throws {
         let state = root.appendingPathComponent("state")
         try FileManager.default.createDirectory(at: state, withIntermediateDirectories: true)
         // Spaced and with a second key, so the file is longer than its object
@@ -168,21 +168,21 @@ final class TelemetryTests: XCTestCase {
             XCTAssertTrue("\(error)".contains("sometimes"), "\(error)")
             XCTAssertTrue("\(error)".contains("the file holds \(damaged.count) bytes"), "\(error)")
         }
-        settle(telemetry, failure())
+        await settle(telemetry, failure())
         XCTAssertEqual(telemetry.status()["queued"] as? Int, 0)
     }
 
     func testAnUnreachableCollectorKeepsTheEvents() async throws {
         // The discard port, which nothing on a test machine answers.
-        setenv("WISENT_TELEMETRY_COLLECTOR_URL", "http://127.0.0.1:9/api/analytics/mobile/collect", 1)
+        setenv("WISENT_TELEMETRY_COLLECTOR_URL", TelemetryCase.nothingListens, 1)
         let telemetry = telemetry(app: "wisent-errors-test-desktop")
         try telemetry.setLevel(.errors)
-        settle(telemetry, failure())
+        await settle(telemetry, failure())
         let delivered = await telemetry.flush()
         XCTAssertEqual(delivered.sent, 0)
         XCTAssertEqual(delivered.remaining, 1)
         let stopped = try XCTUnwrap(delivered.stopped)
-        XCTAssertTrue(stopped.contains("127.0.0.1:9"), stopped)
+        XCTAssertTrue(stopped.contains("localhost:\(TelemetryCase.discardPort)"), stopped)
     }
 
     func testAnAddressThatIsNotACollectorIsNamed() async throws {
@@ -192,7 +192,7 @@ final class TelemetryTests: XCTestCase {
         setenv("WISENT_TELEMETRY_COLLECTOR_URL", elsewhere, 1)
         let telemetry = telemetry(app: "wisent-errors-test-desktop")
         try telemetry.setLevel(.errors)
-        settle(telemetry, failure())
+        await settle(telemetry, failure())
         let delivered = await telemetry.flush()
         XCTAssertEqual(delivered.remaining, 1)
         let stopped = try XCTUnwrap(delivered.stopped)
