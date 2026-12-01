@@ -35,8 +35,8 @@ export const MEANINGS = Object.freeze({
     severity: "warning",
     httpStatus: 429, // https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml
   },
-  timeout: {
-    operatorSummary: "an upstream did not answer in time",
+  unanswered: {
+    operatorSummary: "an upstream did not answer",
     whose: "our failure",
     retryable: true,
     outage: true,
@@ -149,11 +149,11 @@ const EXACT_STATUS = Object.freeze({
   403: "auth", // https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml
   404: "not_found", // https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml
   407: "auth", // https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml
-  408: "timeout", // https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml
+  408: "unanswered", // https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml
   410: "not_found", // https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml
   429: "rate_limit", // https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml
   501: "config", // https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml
-  504: "timeout", // https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml
+  504: "unanswered", // https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml
   505: "config", // https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml
 });
 
