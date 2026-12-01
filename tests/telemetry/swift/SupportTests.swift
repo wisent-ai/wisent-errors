@@ -21,7 +21,7 @@ final class SupportTests: XCTestCase {
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         // Port 9, the IANA discard port: the failure a case queues is sent
         // nowhere rather than to the public collector.
-        setenv("WISENT_TELEMETRY_COLLECTOR_URL", "http://127.0.0.1:9/api/analytics/mobile/collect", 1)
+        setenv("WISENT_TELEMETRY_COLLECTOR_URL", TelemetryCase.nothingListens, 1)
         unsetenv("WISENT_SUPPORT_URL")
     }
 
@@ -54,7 +54,7 @@ final class SupportTests: XCTestCase {
         return request
     }
 
-    private func queueFailure(_ telemetry: WisentTelemetry) throws {
+    private func queueFailure(_ telemetry: WisentTelemetry) async throws {
         try telemetry.setLevel(.errors)
         let done = expectation(description: "the failure settled")
         telemetry.failure(
@@ -62,14 +62,14 @@ final class SupportTests: XCTestCase {
                 .detail("reading \(NSHomeDirectory())/pairs/calm.json: no such file"),
             causeID: "pairs-unreadable"
         ) { done.fulfill() }
-        wait(for: [done], timeout: 60)
+        await fulfillment(of: [done])
     }
 
     @MainActor
     func testTheWindowFilesAReportAndShowsItsReply() async throws {
         setenv("WISENT_SUPPORT_URL", try support(), 1)
         let telemetry = telemetry()
-        try queueFailure(telemetry)
+        try await queueFailure(telemetry)
         let model = SupportReports(telemetry: telemetry)
         model.subject = "pairs import fails"
         model.details = "the import stops on a file that opens fine"
@@ -133,7 +133,7 @@ final class SupportTests: XCTestCase {
     }
 
     func testAnUnreachableSupportFilesNothing() async throws {
-        setenv("WISENT_SUPPORT_URL", "http://127.0.0.1:9/v1/public/reports", 1)
+        setenv("WISENT_SUPPORT_URL", "http://localhost:\(TelemetryCase.discardPort)/v1/public/reports", 1)
         let telemetry = telemetry()
         do {
             _ = try await telemetry.fileReport(subject: nil, description: "something failed", email: nil, withFailure: false)
