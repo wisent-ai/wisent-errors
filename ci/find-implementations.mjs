@@ -15,7 +15,7 @@ import { readFileSync, statSync } from 'node:fs';
 import { dirname, extname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Words } from './support/arguments.mjs';
-import { describe, listDirectory, openDirectory, packageSource, readJsonInput, stateOf } from './support/input.mjs';
+import { describe, listDirectory, openDirectory, packageSource, pathVariable, readJsonInput, stateOf } from './support/input.mjs';
 import { exitOf, guarded, refuse, refusalText } from './support/refuse.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -47,12 +47,12 @@ function git(repository, words) {
   try {
     return execFileSync('git', ['-C', repository, ...words], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: Infinity });
   } catch (error) {
-    if (error.code === 'ENOENT') refuse(CENSUS, 'git-absent', { repository, path_variable: process.env.PATH ?? '(unset)', error: error.message });
+    if (error.code === 'ENOENT') refuse(CENSUS, 'git-absent', { repository, path_variable: pathVariable(), error: error.message });
     return null;
   }
 }
 // Calibration, not taste. A first attempt asked for three of the seven and
-// reported 541 repositories, because `config`, `auth`, `timeout` and `unknown` are
+// reported 541 repositories, because `config`, `auth`, `unanswered` and `unknown` are
 // ordinary tokens in any codebase -- it matched minified Next.js chunks. The
 // discriminator is the one code that is not an English phrase: a file that says
 // `infra_down` is talking about this taxonomy and nothing else. Requiring it
@@ -61,7 +61,7 @@ function git(repository, words) {
 const DISCRIMINATOR = 'infra_down';
 const THRESHOLD = Math.floor(CODES.length / 2) + 1;
 
-// Quoted, or it does not count. Unquoted `config`, `auth`, `timeout` and
+// Quoted, or it does not count. Unquoted `config`, `auth`, `unanswered` and
 // `unknown` are ordinary tokens: counting them made `probierz/agent/stado.mjs`
 // look like a copy when its only mention of the vocabulary is a prose comment,
 // and made `skarbiec-hub` look like one when it emits a single literal into its
@@ -101,7 +101,7 @@ const adopters = new Map();
 // The dependency files each ecosystem declares in.
 const MANIFESTS = new Set([
   'package.json',
-  'Cargo.toml',
+  'pakiety.json',
   'Package.swift',
   'pyproject.toml',
   'setup.py',
