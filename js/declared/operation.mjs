@@ -23,17 +23,17 @@ export const CAUSE_FIELDS = Object.freeze(['failed', 'cause', 'observed', 'remed
 const say = (key, values) => fill(SENTENCES[key], values);
 
 /** What failed, why, and the state observed, as one sentence. */
-export function sentence(cause, values = {}) {
+export function sentence(cause, values) {
   return `${fill(cause.failed, values)}: ${fill(cause.cause, values)}; observed: ${fill(cause.observed, values)}`;
 }
 
 /** What would fix it, with the values filled in. */
-export function fix(cause, values = {}) {
+export function fix(cause, values) {
   return fill(cause.remedy, values);
 }
 
 /** The sentence and the fix as one line: what a thrown refusal says. */
-export function refusal(cause, values = {}) {
+export function refusal(cause, values) {
   return `${sentence(cause, values)}; fix: ${fix(cause, values)}`;
 }
 

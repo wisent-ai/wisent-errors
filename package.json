@@ -1,6 +1,6 @@
 {
   "name": "@wisent/errors",
-  "version": "1.0.0",
+  "version": "2.6.38",
   "description": "The Wisent failure envelope: one vocabulary, one shape, one place to look it up.",
   "type": "module",
   "main": "js/index.mjs",
