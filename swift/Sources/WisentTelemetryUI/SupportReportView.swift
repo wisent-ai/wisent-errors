@@ -97,7 +97,7 @@ public struct SupportReportView: View {
                                 Text(unread).font(.callout).foregroundStyle(.red).textSelection(.enabled)
                             } else {
                                 Text("Status: \(report["status"] as? String ?? "unknown")").font(.callout)
-                                ForEach(Array(((report["replies"] as? [[String: Any]]) ?? []).enumerated()), id: \.offset) { _, reply in
+                                ForEach((report["replies"] as? [[String: Any]]).map { Array($0.enumerated()) } ?? [], id: \.offset) { _, reply in
                                     Text(reply["text"] as? String ?? "").textSelection(.enabled)
                                 }
                             }

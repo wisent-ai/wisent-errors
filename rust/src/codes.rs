@@ -35,7 +35,7 @@ pub enum Code {
     Auth,
     NotFound,
     RateLimit,
-    Timeout,
+    Unanswered,
     InfraDown,
     Refused,
     Unknown,
@@ -50,7 +50,7 @@ impl Code {
     /// The exit code a usage refusal leaves the process with: the clap and click usage code.
     pub const USAGE_EXIT: i32 = 2; // https://docs.rs/clap/latest/clap/error/struct.Error.html#method.exit
 
-    pub const ALL: &'static [Self] = &[Self::Config, Self::Auth, Self::NotFound, Self::RateLimit, Self::Timeout, Self::InfraDown, Self::Refused, Self::Unknown];
+    pub const ALL: &'static [Self] = &[Self::Config, Self::Auth, Self::NotFound, Self::RateLimit, Self::Unanswered, Self::InfraDown, Self::Refused, Self::Unknown];
 
     pub fn as_str(self) -> &'static str {
         match self {
@@ -58,7 +58,7 @@ impl Code {
             Self::Auth => "auth",
             Self::NotFound => "not_found",
             Self::RateLimit => "rate_limit",
-            Self::Timeout => "timeout",
+            Self::Unanswered => "unanswered",
             Self::InfraDown => "infra_down",
             Self::Refused => "refused",
             Self::Unknown => "unknown",
@@ -71,7 +71,7 @@ impl Code {
             "auth" => Some(Self::Auth),
             "not_found" => Some(Self::NotFound),
             "rate_limit" => Some(Self::RateLimit),
-            "timeout" => Some(Self::Timeout),
+            "unanswered" => Some(Self::Unanswered),
             "infra_down" => Some(Self::InfraDown),
             "refused" => Some(Self::Refused),
             "unknown" => Some(Self::Unknown),
@@ -97,7 +97,7 @@ impl Code {
             Self::Auth => "the credentials this command used were rejected",
             Self::NotFound => "what the command asked for is not there",
             Self::RateLimit => "an upstream is throttling us",
-            Self::Timeout => "an upstream did not answer in time",
+            Self::Unanswered => "an upstream did not answer",
             Self::InfraDown => "infrastructure we depend on is unreachable",
             Self::Refused => "an explicit policy refused this command",
             Self::Unknown => "the command failed and we could not attribute the failure",
@@ -113,7 +113,7 @@ impl Code {
             Self::Auth => "the credentials the request presented",
             Self::NotFound => "what the request named",
             Self::RateLimit => "the pace of the requests, not their content",
-            Self::Timeout => "our failure",
+            Self::Unanswered => "our failure",
             Self::InfraDown => "our failure",
             Self::Refused => "a rule we wrote, not the request's credentials",
             Self::Unknown => "not yet attributed to either side",
@@ -122,12 +122,12 @@ impl Code {
 
     /// Worth running the same thing again without changing anything.
     pub fn retryable(self) -> bool {
-        matches!(self, Self::RateLimit | Self::Timeout | Self::InfraDown)
+        matches!(self, Self::RateLimit | Self::Unanswered | Self::InfraDown)
     }
 
     /// Our side is broken, as opposed to the request being wrong.
     pub fn outage(self) -> bool {
-        matches!(self, Self::Config | Self::Timeout | Self::InfraDown)
+        matches!(self, Self::Config | Self::Unanswered | Self::InfraDown)
     }
 
     pub fn severity(self) -> Severity {
@@ -136,7 +136,7 @@ impl Code {
             Self::Auth => Severity::Warning,
             Self::NotFound => Severity::Warning,
             Self::RateLimit => Severity::Warning,
-            Self::Timeout => Severity::Error,
+            Self::Unanswered => Severity::Error,
             Self::InfraDown => Severity::Critical,
             Self::Refused => Severity::Warning,
             Self::Unknown => Severity::Error,
@@ -151,11 +151,11 @@ impl Code {
             403 => Self::Auth, // https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml
             404 => Self::NotFound, // https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml
             407 => Self::Auth, // https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml
-            408 => Self::Timeout, // https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml
+            408 => Self::Unanswered, // https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml
             410 => Self::NotFound, // https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml
             429 => Self::RateLimit, // https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml
             501 => Self::Config, // https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml
-            504 => Self::Timeout, // https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml
+            504 => Self::Unanswered, // https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml
             505 => Self::Config, // https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml
             _ => {
         if (500..=599).contains(&status) { // https://www.rfc-editor.org/rfc/rfc9110.html#section-15
@@ -173,7 +173,7 @@ impl Code {
             Self::Auth => 401, // https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml
             Self::NotFound => 404, // https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml
             Self::RateLimit => 429, // https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml
-            Self::Timeout => 504, // https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml
+            Self::Unanswered => 504, // https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml
             Self::InfraDown => 503, // https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml
             Self::Refused => 403, // https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml
             Self::Unknown => 500, // https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml

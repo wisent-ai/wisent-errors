@@ -45,9 +45,9 @@ const schemaPattern = String(schema.properties?.failure_point?.pattern);
 report('the failure point pattern is stated once', catalogue.failure_point.pattern === schemaPattern, differs('failure point pattern', catalogue.failure_point.pattern, schemaPattern));
 
 // 3. this package's own failure catalogue holds, in every runtime it is generated into.
-// Its raising sites are the runtimes, the commands under ci/ and codegen/, and
-// tests/inventory.mjs, a command that lives under tests/ by the fleet's convention.
-const SOURCES = ['js', 'rust/src', 'python/wisent_errors', 'swift/Sources', 'ci', 'codegen', 'tests/inventory.mjs'];
+// Its raising sites are the runtimes and the commands under ci/ and codegen/.
+// The fleet's revision probes (tests/inventory.mjs) are Oko's own, not this package's.
+const SOURCES = ['js', 'rust/src', 'python/wisent_errors', 'swift/Sources', 'ci', 'codegen'];
 for (const runtime of ['node', 'js', 'rust', 'python', 'swift']) {
   const operations = guarded(() => (runtime === 'node' ? ownOperations() : operationsFor(runtime, readParts())));
   const own = guarded(() => checkListing(operations.map((operation) => listing(operation, EXIT_FAILURE)), ROOT, null, SOURCES));

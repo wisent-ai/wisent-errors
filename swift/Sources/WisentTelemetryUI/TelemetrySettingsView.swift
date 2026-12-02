@@ -26,7 +26,12 @@ public final class TelemetrySettings: ObservableObject {
     public var level: String { status["level"] as? String ?? "unanswered" }
 
     public func refresh() {
-        status = telemetry?.status() ?? [:]
+        guard let telemetry else {
+            // An app with no telemetry configured has no status to show.
+            status.removeAll()
+            return
+        }
+        status = telemetry.status()
     }
 
     public func set(level: TelemetryLevel) {
@@ -42,7 +47,7 @@ public final class TelemetrySettings: ObservableObject {
     public func show() {
         failure = nil
         do {
-            let events = try telemetry?.queued() ?? []
+            let events = try telemetry.map { try $0.queued() } ?? []
             let data = try JSONSerialization.data(withJSONObject: events, options: [.prettyPrinted, .sortedKeys])
             waiting = String(decoding: data, as: UTF8.self)
         } catch {
