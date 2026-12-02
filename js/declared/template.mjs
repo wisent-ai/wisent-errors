@@ -61,23 +61,23 @@ const has = (values, name) => Object.prototype.hasOwnProperty.call(values, name)
  * in the sentence instead of silently becoming nothing; text the renderer
  * does not read as a placeholder stays as written too.
  */
-export function fill(template, values = {}) {
+export function fill(template, values) {
   return parts(template)
     .map((part) => {
       if (part.placeholder === undefined) return part.text ?? part.malformed ?? part.unclosed ?? part.unopened;
-      return has(values, part.placeholder) ? String(values[part.placeholder]) : `{${part.placeholder}}`;
+      return values !== undefined && has(values, part.placeholder) ? String(values[part.placeholder]) : `{${part.placeholder}}`;
     })
     .join('');
 }
 
 /** The names of the placeholders a template fills, in order of appearance. */
-export const placeholders = (template) => parts(template).flatMap((part) => (part.placeholder === undefined ? [] : [part.placeholder]));
+export const placeholders = (template) => parts(template).filter((part) => part.placeholder !== undefined).map((part) => part.placeholder);
 
 /** The placeholders of `templates` that `values` gives no value for, each once. */
-export function unfilled(templates, values = {}) {
+export function unfilled(templates, values) {
   const missing = [];
   for (const template of templates) {
-    for (const name of placeholders(template)) if (!has(values, name) && !missing.includes(name)) missing.push(name);
+    for (const name of placeholders(template)) if (!(values !== undefined && has(values, name)) && !missing.includes(name)) missing.push(name);
   }
   return missing;
 }

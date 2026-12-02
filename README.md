@@ -97,71 +97,10 @@ pub static ENROLL: Operation = Operation {
 };
 ```
 
-`entries` are every way a user or a program starts the functionality, as they
-meet it. `uses` are the functionalities it runs: their causes are met here
-without being declared again (`Operation::met` lists them all, each with the
-functionality that declares it). A functionality only others run names no
-entry; one made only of what it uses declares no cause of its own.
-
-One declaration gives everything a cause is shown as, so none of them can say
-something the others do not:
-
-- the refusal: `Cause::sentence(values)` is `<what failed>: <cause>; observed:
-  <state>`, `Cause::fix(values)` the remedy and `Cause::refusal(values)` both
-  as one line, `{name}` filled from the values the raising code supplies;
-- the error a product raises: `Declared::new(cause, values)` keeps the cause
-  and the values, displays `Cause::refusal`, and `Declared::in_chain(error)`
-  finds it beneath the errors that wrap it, `Declared::code(operations)` its
-  full id `<functionality>.<cause>` (JavaScript: `DeclaredError`);
-- the envelope: `Cause::failure(point, service, values)` with `detail`,
-  `remedy` and `context.cause` set, and any placeholder the raising code
-  gave no value for named in `context["wisent_errors.unfilled"]`;
-- the exit status: `Cause::exit_code(product_failure_exit)` is
-  `Code::USAGE_EXIT` (2) for a usage refusal, `Code::RETRY_EXIT` (69) for a
-  retryable code and the product's own status otherwise;
-- the listing a product prints from `<product> errors list|show`
-  (`Operation::to_json`: `operation`, `entries`, `uses`, `summary`, `docs`,
-  `causes`) and its documentation page (`Operation::markdown`), one anchored
-  entry per cause, so every refusal is on the page verbatim.
-
-`Operation::problems` refuses a declaration that is not one, in the sentences
-[catalogue/declaration.json](catalogue/declaration.json) states once for every
-runtime: a cause without its test (`tests/<area>/<file>::<name>`), an empty or
-generic `failed`, `cause`, `observed` or `remedy`, a cause declared `unknown`,
-a retryable usage refusal, a duplicate id, an empty entry, a functionality
-that uses itself, one with no cause and nothing it uses, a page that is not
-https, and three that make a refusal say less than it should:
-
-- **a placeholder the renderer never fills.** A placeholder is `{name}`: a
-  lowercase letter, then lowercase letters, digits and `_`. `{value:?}`,
-  `{error:#}`, `{Path}`, `{deal.title}`, a `{` nothing closes and a `}`
-  nothing opened are kept as written, so a reader would see them; each is
-  refused, naming the cause, the field, the placeholder and the name to write;
-- **raw text where the declaration's own words belong.** `{error}`, `{problem}`,
-  `{message}`, `{body}`, `{stderr}` and the other names the layer below's
-  answer is passed under belong in `observed`; in `failed`, `cause` or
-  `remedy` they are refused;
-- **a cause that is only what it wraps.** A `cause` with no word outside its
-  placeholders (`{error}`, `{code}: {reason}`) says nothing of why.
-
-`catalogue_problems` reads a product's whole catalogue: a functionality
-declared twice, one using a functionality the catalogue does not list, and one
-nothing starts.
-
-JavaScript (`@wisent/errors`), Python (`wisent_errors`) and Swift
-(`WisentErrors`) declare the same `Operation`s and `Cause`s and hold them to the
-same rules with the same sentences: `fill`, `placeholders`, `unfilled`,
-`templateProblems` / `template_problems`, `causeProblems` / `Cause.problems`,
-`operationProblems` / `Operation.problems`, `catalogueProblems` /
-`catalogue_problems`, and the catalogue JSON `Operation::to_json` prints. The
-four read a template the same way and are tested against the same probes. A
-product keeps no copy of these rules of its own.
-
-JavaScript also says why a caught value failed, as one line a refusal's
-observed state or a log carries: `causeOf(error)` is the message followed by
-each `cause` under it, said once, or a value that is no Error as text (an
-object as its JSON), so a failed `fetch` names the refused connection instead
-of only "fetch failed".
+`entries` are every way the functionality is started and `uses` the
+functionalities it runs. One declaration gives the refusal, the raised error,
+the envelope, the exit status and the listing, and every runtime holds it to
+the same rules; all of it is in [docs/guides/declaring.md](docs/guides/declaring.md).
 
 ### The lint a product runs
 
@@ -242,7 +181,8 @@ count the frustration signals only a client sees; every event they can send is
 declared once in `telemetry::EVENTS`. The contracts are
 [docs/telemetry.md](docs/telemetry.md), [docs/support.md](docs/support.md) and
 [docs/guides/swift-reporter.md](docs/guides/swift-reporter.md); `tests/telemetry/` runs both
-clients against the real collector and a real `wisent-customer-support`.
+clients against the real collector and a real `wisent-customer-support`, the
+Rust one through the `wisent-errors` command line below.
 
 The `diagnosis` feature is a product's `doctor`: one `diagnosis::Check` per
 functionality of its failure catalogue, tried now or skipped with why, and
@@ -276,40 +216,55 @@ JSON cannot hold and a closed standard output are declared causes too, never a
 panic) and `text_lines`, the flattening behind it: keys joined with `.`, array
 items as `[index]`, `-` for null and for an empty array or object.
 
+### The command line: `wisent-errors`
+
+The crate's own program carries the telemetry and support commands every
+product CLI carries from it, for the product a JSON file names (its `id`,
+`app_id`, `version` and, optionally, the `flush` command that sends its
+queue), so a product written in any language reports through it; a `doctor`
+over those functionalities; and its declared warnings:
+
+kompilator builds it from a checkout with the features `pakiety.json`
+compiles (`cli-output` and `diagnosis`); the `telemetry` commands below need
+a plan that also compiles `telemetry`, which this `pakiety.json` does not:
+
+```sh
+git clone https://github.com/wisent-ai/wisent-errors
+kompilator build --package-dir wisent-errors/rust --release --bin wisent-errors
+wisent-errors --product product.json telemetry level errors
+wisent-errors --product product.json telemetry failure example-product.pairs.import not_found --detail "…"
+wisent-errors --product product.json telemetry flush
+wisent-errors --product product.json doctor
+```
+
+Every command, what it prints, each refusal and its exit status:
+[docs/command-line.md](docs/command-line.md).
+
 ### The installed CLI, from a Mac app: `WisentProgram`
 
-The Swift package's `WisentProgram` library is how a macOS app that drives its
-product through the CLI finds it and runs it once:
-`InstalledProgram(name: "para", leading: ["--json"])` looks in
-`~/.local/bin/para` (where the product's release installer places it), then
-`~/.stado/bin/para`, and never in an environment variable or `PATH`. The file
-found, and then the process the kernel started from it (spawned suspended,
-checked to be still suspended with no user time run, and resumed only once
-admitted), must carry the fleet's signature: `identifier "com.wisent.para" and
-anchor apple generic and certificate leaf[subject.OU] = "LNTWB5B9DV"`
-(`FleetSignature`; a program another publisher signs is named with `team:`).
-The fleet CLIs are signed with an Apple Development certificate of that team,
-so any certificate Apple issued the team meets it. A stand-in or a renamed copy
-of another program is refused with `Failure.unverified(path:reason:)`, a
-refused process is killed with its group before it reads its input, and each
-admission and refusal is recorded to the unified log
-(`com.wisent.WisentProgram`, `admission`). `run` hands back both streams whole
-with the exit status. The program does not inherit the app's variables that
-begin with its own name (`PARA_`), `XDG_` or `DYLD_` (`withheld`), nor those
-`withholding:` names (a Node.js runtime obeys `NODE_OPTIONS`, `OPENSSL_CONF`
-and more); what a run needs is set with `environment:`. The program runs in a
-process group of its own: cancelling the caller sends the group SIGTERM, and a
-further `InstalledProgram.Stop.request()` sends it SIGKILL. The run ends on the
-program's exit; `Outcome.heldOpen` names a stream a process it left running
-still held. A product says the four failures (`missing`, `unverified`,
-`failedToStart`, `unfollowed`) in its own words
-(`tests/program/FleetSignatureTests.swift`, `InstalledProgramTests.swift`). An
-app that keeps a server running with Foundation's `Process` checks the file
-with `FleetSignature.verify(file:)` before it starts it, and the process with
-`FleetSignature.verify(process:)` before it reads its answer or sends it a
-request: `Process` cannot start a program suspended, so the program has
-already run with its arguments by then, and such an app hands it nothing in
-them.
+The Swift package's `WisentProgram` finds a product's installed CLI only where
+its release installer puts it, admits it only when the fleet signed it, and
+runs it once in a process group of its own; how is in
+[docs/guides/installed-program.md](docs/guides/installed-program.md).
+
+### The Swift package's command line: `wisent-errors-swift`
+
+The package's executable drives its three libraries the way an app drives
+them: `envelope build|read`, `declaration cause|check`, `telemetry
+status|set|failure|show|flush|settings`, `support report|status` and
+`program run <name> [-- <arguments>]`. Each refusal is a declared cause
+(`catalogue/failures/swift-cli.json`), printed in the same three lines as the
+package's other commands and exiting with the cause's status. The Swift tests
+run it as a process from the products directory `swift test` builds it into:
+
+```sh
+swift build --product wisent-errors-swift
+.build/debug/wisent-errors-swift envelope build --point stado.fleet.enroll --code refused --service stado
+.build/debug/wisent-errors-swift program run stado -- --version
+```
+
+Every command, what it prints and its refusals:
+[docs/guides/swift-reporter.md](docs/guides/swift-reporter.md#the-command-line-wisent-errors-swift).
 
 ## Layout, and how it stays one thing
 
@@ -332,4 +287,4 @@ Error: reading 41 source file(s) under ../probierz/agent for hand-built envelope
 
 Who still restates the envelope: [docs/maintaining/finding-implementations.md](docs/maintaining/finding-implementations.md).
 Why it is shaped so: [docs/maintaining/history.md](docs/maintaining/history.md); pinning a revision:
-[docs/maintaining/pinning.md](docs/maintaining/pinning.md); what changed: [docs/changelog.md](docs/changelog.md).
+[docs/maintaining/pinning.md](docs/maintaining/pinning.md); what changed: [CHANGELOG.md](CHANGELOG.md).
