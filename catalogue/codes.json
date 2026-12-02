@@ -53,8 +53,8 @@
       "http_status": 429
     },
     {
-      "code": "timeout",
-      "operator_summary": "an upstream did not answer in time",
+      "code": "unanswered",
+      "operator_summary": "an upstream did not answer",
       "whose": "our failure",
       "meaning": "No verdict arrived. The operation may or may not have happened, which is why it counts as our outage.",
       "retryable": true,
@@ -102,8 +102,8 @@
       "407": "auth",
       "404": "not_found",
       "410": "not_found",
-      "408": "timeout",
-      "504": "timeout",
+      "408": "unanswered",
+      "504": "unanswered",
       "429": "rate_limit",
       "501": "config",
       "505": "config"

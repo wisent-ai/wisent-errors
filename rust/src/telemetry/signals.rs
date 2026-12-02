@@ -15,7 +15,7 @@
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use serde_json::{json, Map, Value};
+use dane::{json, Map, Value};
 
 use super::{events, say_failure, store, Event, Telemetry};
 use crate::Failure;

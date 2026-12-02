@@ -67,7 +67,7 @@ function check(path, repository, confirmationsPath, asJson) {
         operation: id,
         count: String(warnings.length),
         warnings: warnings.map((warning) => warning.id).join(', '),
-        entries: entries.join(', ') || 'none',
+        entries: entries.length ? entries.join(', ') : 'none',
         confirmations: confirmationsPath,
         listed: confirmations.length ? confirmations.join(', ') : 'no entry',
       }));
@@ -78,7 +78,7 @@ function check(path, repository, confirmationsPath, asJson) {
   for (const entry of confirmations ?? []) {
     if (!report.some((operation) => operation.warnings > 0 && operation.entries.includes(entry))) {
       const starts = report.filter((operation) => operation.entries.includes(entry)).map((operation) => operation.operation);
-      unwarned.push(refusalText(WARNINGS, 'confirmation-unwarned', { confirmations: confirmationsPath, quoted_entry: JSON.stringify(entry), starts: starts.join(', ') || 'none' }));
+      unwarned.push(refusalText(WARNINGS, 'confirmation-unwarned', { confirmations: confirmationsPath, quoted_entry: JSON.stringify(entry), starts: starts.length ? starts.join(', ') : 'none' }));
     }
   }
   const failing = report.filter((operation) => operation.problems.length > 0);
