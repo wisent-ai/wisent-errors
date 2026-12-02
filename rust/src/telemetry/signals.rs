@@ -15,13 +15,10 @@
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use serde_json::{json, Map, Value};
+use dane::{json, Map, Value};
 
 use super::{events, say_failure, store, Event, Telemetry};
 use crate::Failure;
-
-/// The second occurrence is the first repeat.
-const FIRST_REPEAT: u64 = 2;
 
 fn seconds_now() -> u64 {
     SystemTime::now()
@@ -129,7 +126,8 @@ impl Telemetry {
                 slot.to_owned(),
                 json!({ key: value, "consecutive": consecutive, "at": now }),
             );
-            if consecutive >= FIRST_REPEAT {
+            // Any occurrence after the first is a repeat.
+            if consecutive > 1 {
                 let since = previous
                     .as_ref()
                     .and_then(|last| last["at"].as_u64())

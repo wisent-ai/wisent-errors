@@ -28,7 +28,7 @@ const throttled = failure({
 
 console.log('render:', render(throttled));
 for (const row of chain(throttled)) console.log('  ' + row);
-console.log('fromUpstreamStatus(429):', fromUpstreamStatus(429));
+console.log('fromUpstreamStatus(429):', fromUpstreamStatus(429)); // 429 Too Many Requests: https://www.rfc-editor.org/rfc/rfc6585#section-4
 console.log('exitCode("rate_limit", 2):', exitCode('rate_limit', 2));
 console.log('isCode("toString"):', isCode('toString'));
 

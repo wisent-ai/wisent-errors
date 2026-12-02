@@ -1,167 +1,239 @@
-//! The diagnosis a product's `doctor` prints: its checks are held to the
-//! catalogue, and each functionality is tried for real on this machine.
-//! The probes here read a file that is there and one that is not, in a
-//! directory of the run's own under the checkout's build directory.
+//! `wisent-errors --product <file> doctor [--json]`: every functionality of
+//! the crate's command line tried now on this machine for the product the
+//! product file names, each said as working with what was seen, failing
+//! with what failed and its fix, or not tried and why (docs/diagnosis.md);
+//! and `wisent-errors doctor check <errors-list.json> <doctor.json>`, which
+//! a product's CI runs to hold what its `doctor --json` printed to the
+//! functionalities its `errors list --json` declares.
+//!
+//!   kompilator test --package-dir rust --features cli-output,telemetry,diagnosis --test diagnosis
+//!
+//! - Rule 4: both are the crate's real command line,
+//!   `crate::own_bin!(wisent-errors)`, run as a process with its
+//!   environment cleared and given only HOME, XDG_CONFIG_HOME,
+//!   XDG_STATE_HOME, XDG_CACHE_HOME, XDG_DATA_HOME and TMPDIR inside the
+//!   case's own directory under `CARGO_TARGET_TMPDIR`, and
+//!   `WISENT_TELEMETRY_HOME`, the product's own override of where telemetry
+//!   keeps its files (with `WISENT_TELEMETRY_COLLECTOR_URL` and
+//!   `WISENT_SUPPORT_URL`, its overrides of the collector and support, set
+//!   where a step names one it refuses). The product has no other backend.
+//!   The doctor sends nothing, so no collector or support is reached. The
+//!   files `doctor check` holds to each other are what the command's own
+//!   `errors list --json` and `doctor --json` printed, each changed only
+//!   where a step shows a refusal. No case calls the library.
+//! - Rule 5: each step reads back the exit status, the whole output or the
+//!   whole three-line refusal, and the files on disk: the doctor's probe of
+//!   the store leaves the directory it made and nothing in it, a damaged
+//!   consent file is left byte-identical, a store below a file is left with
+//!   nothing created under the file, and every file `doctor check` reads is
+//!   left as it was.
+//! - Rule 7: one test per command, each its story: the doctor working,
+//!   failing for a user's settings, failing for a store it cannot write, in
+//!   JSON, and refusing an operand; `doctor check` passing the doctor's own
+//!   findings, then each refusal it can give.
+//! - Rule 9: every line, refusal and status here was read from live runs of
+//!   `wisent-errors` built from this tree (2026-11-21 18:43, features
+//!   cli-output, telemetry and diagnosis). They were probed by hand with
+//!   `env -i`, HOME, TMPDIR and WISENT_TELEMETRY_HOME under target/probe
+//!   (`doctor` over a fresh store, `doctor check` short of an operand), and
+//!   that build's run of this target passed both cases. What the operating
+//!   system answers is asked of it the same way in this process.
 
-use std::path::PathBuf;
-use std::sync::LazyLock;
+#[path = "../support/names.rs"]
+mod names;
 
-use wisent_errors::diagnosis::{self, Check, Probe};
-use wisent_errors::{Code, Failure, Operation};
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use dane::{json, Value};
+
+mod doctor;
 
 /// A diagnosis where everything works, EXIT_SUCCESS: https://pubs.opengroup.org/onlinepubs/9799919799/functions/exit.html
 const SUCCESS: i32 = 0;
 /// A diagnosis where something fails, EXIT_FAILURE: https://pubs.opengroup.org/onlinepubs/9799919799/functions/exit.html
 const FAILURE: i32 = 1;
+/// A command line refused for its own form, as clap's usage errors exit:
+/// https://docs.rs/clap/latest/clap/error/struct.Error.html#method.exit
+const USAGE: i32 = 2;
 
-const fn operation(id: &'static str, entries: &'static [&'static str]) -> Operation {
-    Operation {
-        id,
-        entries,
-        uses: &[],
-        summary: "a functionality of the diagnosis test",
-        docs: "https://github.com/wisent-ai/wisent-errors/blob/main/docs/diagnosis.md",
-        causes: &[],
-        warnings: &[],
+const PRODUCT: &str = "example-product";
+
+/// The case's directory, its home and its product file.
+struct Case {
+    root: PathBuf,
+    home: PathBuf,
+    product: PathBuf,
+    set: Vec<(&'static str, String)>,
+}
+
+impl Case {
+    fn new(name: &str) -> Self {
+        let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("diagnosis").join(format!("{name}-{}", std::process::id()));
+        if let Err(error) = std::fs::remove_dir_all(&root) {
+            assert_eq!(error.kind(), std::io::ErrorKind::NotFound, "{} is there before the case and cannot be removed: {error}", root.display());
+        }
+        let home = root.join("home");
+        for directory in [&home, &root.join("tmp")] {
+            std::fs::create_dir_all(directory).expect("the case's directories");
+        }
+        let product = root.join("product.json");
+        std::fs::write(&product, json!({ "id": PRODUCT, "app_id": "example-product-cli", "version": "1.0.0" }).to_string()).expect("the product file");
+        let state = home.join("telemetry").display().to_string();
+        Self { root, home, product, set: vec![("WISENT_TELEMETRY_HOME", state)] }
+    }
+
+    fn set(&mut self, variable: &'static str, value: &str) {
+        self.unset(variable);
+        self.set.push((variable, value.to_owned()));
+    }
+
+    fn unset(&mut self, variable: &'static str) {
+        self.set.retain(|(name, _)| *name != variable);
+    }
+
+    /// `wisent-errors --product <the case's file> <words>`.
+    fn run(&self, words: &[&str]) -> (i32, String, String) {
+        let product = self.product.display().to_string();
+        let mut all = vec!["--product", product.as_str()];
+        all.extend_from_slice(words);
+        self.bare(&all)
+    }
+
+    /// `wisent-errors <words>`: its status, stdout and stderr.
+    fn bare(&self, words: &[&str]) -> (i32, String, String) {
+        let mut command = Command::new(crate::own_bin!(wisent-errors));
+        command
+            .args(words)
+            .current_dir(&self.root)
+            .env_clear()
+            .env("HOME", &self.home)
+            .env("XDG_CONFIG_HOME", self.home.join(".config"))
+            .env("XDG_STATE_HOME", self.home.join(".local/state"))
+            .env("XDG_CACHE_HOME", self.home.join(".cache"))
+            .env("XDG_DATA_HOME", self.home.join(".local/share"))
+            .env("TMPDIR", self.root.join("tmp"));
+        for (variable, value) in &self.set {
+            command.env(variable, value);
+        }
+        let output = command.output().expect("the wisent-errors command starts");
+        let Some(status) = output.status.code() else {
+            panic!("wisent-errors {words:?} ended without a status: {:?}", output.status);
+        };
+        (
+            status,
+            String::from_utf8(output.stdout).expect("the command prints UTF-8"),
+            String::from_utf8(output.stderr).expect("the command says UTF-8"),
+        )
+    }
+
+    /// The file `name` in the case's directory, as text.
+    fn read(&self, name: &str) -> String {
+        let path = self.root.join(name);
+        match std::fs::read_to_string(&path) {
+            Ok(text) => text,
+            Err(error) => panic!("{} cannot be read: {error}", path.display()),
+        }
+    }
+
+    fn write(&self, name: &str, text: &str) {
+        std::fs::write(self.root.join(name), text).expect("a file of the case");
     }
 }
 
-static READ: Operation = operation("diagnosis-test.read", &["diagnosis-test read"]);
-static MISSING: Operation = operation("diagnosis-test.missing", &["diagnosis-test missing"]);
-static REMOVE: Operation = operation("diagnosis-test.remove", &["diagnosis-test remove"]);
-static INTERNAL: Operation = operation("diagnosis-test.internal", &[]);
-static UNDECLARED: Operation =
-    operation("diagnosis-test.undeclared", &["diagnosis-test undeclared"]);
+impl Drop for Case {
+    fn drop(&mut self) {
+        // A panic here, while a failed test unwinds, would abort the run.
+        if let Err(error) = std::fs::remove_dir_all(&self.root) {
+            eprintln!("the case directory {} could not be removed: {error}", self.root.display());
+        }
+    }
+}
 
-static CATALOGUE: &[&Operation] = &[&READ, &MISSING, &REMOVE, &INTERNAL];
+/// The three lines of a refusal, each ending its line.
+fn refusal(sentence: &str, fix: &str, operation: &str, cause: &str, page: &str) -> String {
+    format!(
+        "Error: {sentence}\nfix: {fix}\ncause: {operation}.{cause}; https://github.com/wisent-ai/wisent-errors/blob/main/docs/errors/{page}.md#{}-{cause}\n",
+        operation.replace('.', "-")
+    )
+}
 
-/// The run's own directory, holding `present.txt` and no `absent.txt`.
-static ROOT: LazyLock<PathBuf> = LazyLock::new(|| {
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../.build/diagnosis")
-        .join(std::process::id().to_string());
-    std::fs::create_dir_all(&root).expect("the run's directory");
-    std::fs::write(root.join("present.txt"), "here").expect("the present file");
-    root
-});
+/// Every functionality the doctor says, in its order, and why it does not
+/// try the ones it skips.
+const SAID: [(&str, Option<&str>); 15] = [
+    ("wisent_errors.command.arguments", Some("it read this command line to start the diagnosis")),
+    ("wisent_errors.command.product", None),
+    ("wisent_errors.cli_output.read_json", Some("the product file is read through it, so the product file's line says whether it works")),
+    ("wisent-errors.telemetry.consent", None),
+    ("wisent-errors.telemetry.record", None),
+    ("wisent-errors.telemetry.store", None),
+    ("wisent-errors.telemetry.deliver", None),
+    ("wisent-errors.telemetry.export", Some("it writes a file the user names, so only `telemetry export` writes one")),
+    ("wisent_errors.envelope.build", Some("it builds the envelope of a failure a product reports, so only `telemetry failure` builds one")),
+    ("wisent-errors.support.report", Some("it files a report a person at support reads, so only `support report` files one")),
+    ("wisent-errors.support.status", None),
+    ("wisent-errors.support.exchange", None),
+    ("wisent_errors.command.check", Some("it reads the files a product's CI names, so only `doctor check` and `warnings check` read them")),
+    ("wisent_errors.cli_output.diagnose", Some("it is this diagnosis, which says a probe that fails without saying why in that probe's own line")),
+    ("wisent_errors.cli_output.print", Some("the diagnosis is printed through it, so a standard output it cannot write is this command's own refusal")),
+];
 
-fn read(name: &str) -> Result<String, Failure> {
-    let path = ROOT.join(name);
-    std::fs::read_to_string(&path)
-        .map(|text| format!("{} holds {} bytes", path.display(), text.len()))
-        .map_err(|error| {
-            Failure::new("diagnosis-test.read", Code::NotFound, "diagnosis-test")
-                .expect("a valid failure point")
-                .detail(format!("reading {}: {error}", path.display()))
-                .remedy(format!("put the file back at {}", path.display()))
+/// What one tried functionality was found to be.
+enum Found {
+    Works(String),
+    /// Its failure point, detail and remedy; every failure here is `config`.
+    Fails(&'static str, String, String),
+}
+
+/// The finding of each functionality the doctor tries.
+type Tried = [(&'static str, Found); 7];
+
+fn found<'a>(tried: &'a Tried, id: &str) -> &'a Found {
+    match tried.iter().find(|(name, _)| *name == id) {
+        Some((_, found)) => found,
+        None => panic!("the case names no finding for {id}"),
+    }
+}
+
+/// The doctor's lines, as it prints them without `--json`.
+fn lines(tried: &Tried) -> String {
+    let said: Vec<String> = SAID
+        .iter()
+        .map(|(id, skipped)| match skipped {
+            Some(why) => format!("skipped {id}: {why}"),
+            None => match found(tried, id) {
+                Found::Works(observed) => format!("ok      {id}: {observed}"),
+                Found::Fails(_, detail, remedy) => format!("failed  {id}: {detail}; fix: {remedy}"),
+            },
         })
+        .collect();
+    format!("{}\n", said.join("\n"))
 }
 
-fn checks() -> Vec<Check> {
-    vec![
-        Check {
-            operation: &READ,
-            probe: Probe::Run(|| read("present.txt")),
-        },
-        Check {
-            operation: &MISSING,
-            probe: Probe::Run(|| read("absent.txt")),
-        },
-        Check {
-            operation: &REMOVE,
-            probe: Probe::Skipped("it deletes the user's data"),
-        },
-    ]
+/// The doctor's findings, as `--json` prints them.
+fn findings(tried: &Tried) -> Value {
+    Value::Array(
+        SAID.iter()
+            .map(|(id, skipped)| match skipped {
+                Some(why) => json!({ "operation": id, "state": "skipped", "why": why }),
+                None => match found(tried, id) {
+                    Found::Works(observed) => json!({ "operation": id, "state": "works", "observed": observed }),
+                    Found::Fails(point, detail, remedy) => json!({ "operation": id, "state": "fails", "failure_point": point, "error_code": "config", "detail": detail, "remedy": remedy }),
+                },
+            })
+            .collect(),
+    )
+}
+
+const PUBLIC_COLLECTOR: &str = "events go to https://telemetry.wisent.com/api/analytics/mobile/collect, named by wisent-errors";
+const PUBLIC_SUPPORT: &str = "reports go to https://support.wisent.com/v1/public/reports, named by wisent-errors";
+
+#[test]
+fn doctor_tries_every_functionality_and_says_what_failed_and_its_fix() {
+    doctor::doctor_tries_every_functionality_and_says_what_failed_and_its_fix();
 }
 
 #[test]
-fn every_functionality_is_tried_and_a_failure_says_what_failed_and_its_fix() {
-    let findings = diagnosis::diagnose(&checks());
-    let lines = diagnosis::render(&findings);
-    let present = ROOT.join("present.txt");
-    let absent = ROOT.join("absent.txt");
-    assert!(
-        lines.contains(&format!(
-            "ok      diagnosis-test.read: {} holds 4 bytes",
-            present.display()
-        )),
-        "{lines}"
-    );
-    assert!(
-        lines.contains(&format!(
-            "failed  diagnosis-test.missing: reading {}: ",
-            absent.display()
-        )),
-        "{lines}"
-    );
-    assert!(
-        lines.contains(&format!("fix: put the file back at {}", absent.display())),
-        "{lines}"
-    );
-    assert!(
-        lines.contains("skipped diagnosis-test.remove: it deletes the user's data"),
-        "{lines}"
-    );
-    assert_eq!(
-        diagnosis::exit_status(&findings),
-        FAILURE,
-        "a failing functionality fails the diagnosis"
-    );
-    let json = diagnosis::to_json(&findings);
-    assert_eq!(json.pointer("/1/state").and_then(serde_json::Value::as_str), Some("fails"));
-    assert_eq!(json.pointer("/1/error_code").and_then(serde_json::Value::as_str), Some("not_found"));
-    assert_eq!(json.pointer("/2/state").and_then(serde_json::Value::as_str), Some("skipped"));
-}
-
-#[test]
-fn a_diagnosis_where_everything_works_passes() {
-    let findings = diagnosis::diagnose(&[Check {
-        operation: &READ,
-        probe: Probe::Run(|| read("present.txt")),
-    }]);
-    assert_eq!(
-        diagnosis::exit_status(&findings),
-        SUCCESS,
-        "{}",
-        diagnosis::render(&findings)
-    );
-}
-
-#[test]
-fn the_checks_are_held_to_the_catalogue() {
-    assert!(
-        diagnosis::problems(CATALOGUE, &checks()).is_empty(),
-        "every declared entry point has one check"
-    );
-    let mut short = checks();
-    short.pop();
-    let problems = diagnosis::problems(CATALOGUE, &short);
-    let [problem] = problems.as_slice() else {
-        panic!("{problems:?}");
-    };
-    assert!(
-        problem.starts_with("diagnosis-test.remove has an entry point and no diagnosis check"),
-        "{problems:?}"
-    );
-    let mut twice = checks();
-    twice.push(Check {
-        operation: &READ,
-        probe: Probe::Skipped("again"),
-    });
-    twice.push(Check {
-        operation: &UNDECLARED,
-        probe: Probe::Skipped("not in the catalogue"),
-    });
-    let problems = diagnosis::problems(CATALOGUE, &twice);
-    assert!(
-        problems.contains(&"diagnosis-test.read is checked 2 times".to_string()),
-        "{problems:?}"
-    );
-    assert!(
-        problems.contains(
-            &"diagnosis-test.undeclared is checked but the catalogue does not declare it"
-                .to_string()
-        ),
-        "{problems:?}"
-    );
+fn doctor_check_holds_the_findings_to_the_errors_list() {
+    doctor::doctor_check_holds_the_findings_to_the_errors_list();
 }

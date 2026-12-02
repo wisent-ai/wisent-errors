@@ -15,6 +15,7 @@ use std::collections::BTreeMap;
 mod codes;
 pub mod declaration;
 pub mod failures;
+mod fault;
 mod invalid;
 pub mod operation;
 #[path = "output/render.rs"]
@@ -33,8 +34,11 @@ pub mod telemetry;
 pub mod diagnosis;
 
 pub use codes::{Code, GenericSentence, Severity, FAILURE_POINT_PATTERN, GENERIC_SENTENCES};
+pub use fault::{Fallible, Fault, Within};
+#[doc(hidden)]
+pub use fault::made;
 pub use invalid::Invalid;
-pub use operation::{catalogue_problems, Cause, Declared, Operation};
+pub use operation::{catalogue_problems, Cause, Class, Declared, Operation};
 pub use warning::{Hazard, Warning};
 
 /// Identifiers a reader needs to find the subject: a host, a subscription, a job.
