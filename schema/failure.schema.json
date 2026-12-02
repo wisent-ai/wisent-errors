@@ -30,7 +30,7 @@
         "auth",
         "not_found",
         "rate_limit",
-        "timeout",
+        "unanswered",
         "infra_down",
         "refused",
         "unknown"

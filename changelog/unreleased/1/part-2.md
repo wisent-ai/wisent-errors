@@ -1,0 +1,281 @@
+# Changelog Unreleased (part 2)
+
+Entries of the release being prepared, moved out of `CHANGELOG.md` so that file stays editable.
+
+## Unreleased
+
+### `WisentProgram` stops the whole program and ends on its exit
+
+- `InstalledProgram.run` started the program with `Process`, sent only it
+  SIGTERM on cancellation with no way to insist, and ended only once both
+  pipes closed, so a process the CLI left running with its output kept the
+  run open after the CLI exited. The program now runs in a process group of
+  its own (`posix_spawn`, `POSIX_SPAWN_SETPGROUP`): cancelling the task sends
+  the group SIGTERM, and a further `InstalledProgram.Stop.request()` sends it
+  SIGKILL, on that request and never after a guessed wait. The run ends on
+  the program's exit with everything its streams hold then;
+  `Outcome.heldOpen` names a stream a process it started still held, so
+  what that process writes later is not dropped unsaid. A run whose exit
+  cannot be waited for (an app that ignores SIGCHLD reaps it first) is the
+  new `Failure.unfollowed(path:step:reason:)`, which a product says in its
+  own words beside the other two (`tests/program/InstalledProgramTests.swift`:
+  `testCancellingTheCallerStopsEveryProcessOfTheProgramsGroup`,
+  `testASecondRequestKillsAProgramThatIgnoresTheFirst`,
+  `testAStopRequestedBeforeTheRunRefusesIt`,
+  `testAProcessTheProgramLeftHoldingItsOutputDoesNotHoldTheRun`,
+  `testAProgramThatCannotStartIsRefusedNamingWhy`,
+  `testAProgramSomethingElseReapedIsRefusedNamingTheWait`). No consumer
+  switches over `InstalledProgram.Failure`; each catches its cases by name,
+  so the new case breaks no build. Until a product catches
+  `Failure.unfollowed` in its own words, it reaches the person as the case
+  itself, naming the path, the step and the reason. Written and read;
+  nothing was built or run.
+- `run` takes the program's `input`, written to its standard input while
+  both output streams are read, then its end; `Outcome.inputDelivered` is
+  false when the program closed its input (EPIPE, never SIGPIPE here:
+  `F_SETNOSIGPIPE`) or exited with some still unwritten. It takes an
+  `environment` set over the app's; a name that is empty or holds `=` is
+  refused before the program starts
+  (`testTheInputIsTheProgramsStandardInputThenItsEnd`,
+  `testAProgramThatClosesItsInputEarlyIsToldApartAndSignalsNothingHere`,
+  `testTheEnvironmentIsSetOverTheAppsOwn`,
+  `testAnEnvironmentNameHoldingAnEqualsSignIsRefusedBeforeTheProgramStarts`).
+
+### SwiftPM pins a tag, and the version files stay at what consumers declare
+
+- `docs/maintaining/pinning.md` said every consumer pins a commit, while
+  SwiftPM consumers pin a tag, as SwiftPM requires of a package depended on
+  by version; it now says so. It also says why `package.json`,
+  `rust/Cargo.toml` and `python/pyproject.toml` stay `1.0.0` below the tag
+  line: eight Cargo consumers declare `version = "1.0.0"` against the git
+  source, and cargo refuses a crate version that does not meet it.
+- `.wisent-release.json` declares test gates: `node ci/check.mjs` (the
+  catalogue checks and every node test), each Rust test target that needs
+  no live collector, three delivery tests that need none, and `swift test`
+  for `WisentErrorsTests` and `WisentProgramTests`. Its reason says how each
+  ecosystem pins and that the version tags exist.
+
+### The JavaScript runtime and the commands keep their parts apart
+
+- `js/` held twelve files. The generated catalogue (`codes.mjs`,
+  `declaration.mjs`, `failures.mjs`) and the `codes.d.ts` beside it are now
+  in `js/catalogue/`, which `codegen/generate.mjs` writes. The declaration
+  checks (`operation.mjs`, `refusal.mjs`, `template.mjs`, `warning.mjs`) are
+  now in `js/declared/`. The `.` and `./codes` exports name the same modules
+  as before, so an importer of `@wisent/errors` or `@wisent/errors/codes`
+  changes nothing. A copy that imported `js/<file>.mjs` by its path names the
+  new folder.
+- `ci/` held nine files. The four the commands share (`refuse.mjs`,
+  `input.mjs`, `arguments.mjs`, `tests-held.mjs`) are now in `ci/support/`.
+  The commands a consuming repository runs (`ci/error-standard.mjs`,
+  `ci/warning-standard.mjs`, `ci/no-handrolled-envelope.mjs`,
+  `ci/find-implementations.mjs`, `ci/check.mjs`) keep their paths.
+- `rust/src/operation/` held six files. `cause.rs` and `declared.rs` are now
+  in `rust/src/operation/causes/`; `wisent_errors::operation::{Cause,
+  Declared}` are where they were. Written and read; nothing was built or run.
+
+### `WisentProgram` says a character two reads split whole
+
+- `InstalledProgram.run` decoded each pipe read on its own, so a character
+  whose UTF-8 bytes arrived in two reads (`ł`, `ó`, `–`) became two U+FFFD
+  in `Outcome.stdout`/`stderr`, in what `onOutput` was handed, and in the
+  JSON a Mac app parses from its CLI. The bytes of a character a read cuts
+  short now wait for the read that completes it, and what is left at end of
+  file is decoded as it is (`tests/program/InstalledProgramTests.swift`).
+  Written and read; nothing was built or run.
+
+### `causeOf` never throws, and says no empty sentence
+
+- `causeOf` said an object as `JSON.stringify` of it, which throws on an
+  object that holds itself or a bigint, so the catch that called it failed
+  with a TypeError of its own instead of saying why. Such a value is now
+  said with `"[Circular]"` and the bigint's digits. An empty message no
+  longer opens the line with `": "`, a cause that is no Error is said once
+  like an Error's, and an Error whose chain says nothing is its name
+  (`tests/cause/of.mjs`). Written and read; nothing was built or run.
+
+### `WisentProgram` finds the program the release installer placed
+
+- `InstalledProgram.candidates` looks in `~/.local/bin/<name>` after `PATH`
+  and before `~/.stado/bin/<name>`. A product's release installer
+  (`stado://releases/<product>/<version>/<platform>/install.sh`) places its
+  programs in `~/.local/bin` and removes the copy the retired `stado product
+  install` left in `~/.stado/bin`, while an app opened from Finder or the
+  Dock runs with launchd's `PATH` (`/usr/bin:/bin:/usr/sbin:/sbin`), so
+  every Mac app driving its CLI through `WisentProgram` said the program was
+  not installed right after the installer placed it
+  (`tests/program/InstalledProgramTests.swift`). A product sees it when it
+  moves its pin. Written and read; nothing was built or run.
+
+### A warning entry's heading spells its anchor
+
+- `warnings_markdown` (Rust `output/warning.rs`), `warningsMarkdown()` (Swift
+  `Warning.swift`, `js/warning.mjs`) head each warning `` `op.id` warning
+  `warning-id` ``, whose words spell the anchor above it
+  (`op-id-warning-warning-id`): the heading was `` `op.id.warning-id` ``,
+  which spells none, so a site that gives a heading the id its words spell
+  (oko.wisent.com) held no element for any warning link. A product sees it
+  when it moves its pin and writes its warnings page again. Written and read;
+  nothing was built or run.
+
+### Telemetry status says an installation or delivery file it cannot read
+
+- `status()` (Rust `telemetry/asked/mod.rs`, Swift `Telemetry/Status.swift`)
+  read `installation.json` and `delivery.json` through `.ok()` / `try?`, so a
+  file that was there and could not be read showed `installation: null` and
+  `last_delivery: null`, as if nothing had been written. Each is now
+  `{"unreadable": …}` with the reader's sentence, as `level` and `queued`
+  already were (`docs/telemetry.md`, Status). Written and read; nothing was
+  built or run.
+
+### `WisentProgram`: the installed CLI a Mac app runs
+
+- `InstalledProgram` (`swift/Sources/WisentProgram`, macOS only): the places
+  a product's CLI is looked for (its variable, `PATH`, `~/.stado/bin`), the
+  first executable one or `Failure.missing(searched:)`, and one run of it
+  with both streams read whole and SIGTERM on cancellation. para-, prawo-,
+  rachuba-, trends- and zdrowie-desktop each kept the same 195 lines as
+  `<Product>Program.swift`; they declare one `InstalledProgram` instead
+  (`tests/program/InstalledProgramTests.swift`). Written and read; nothing
+  was built or run.
+
+### `causeOf`: the one line a caught value says about why it failed
+
+- `causeOf(error)` (`js/cause.mjs`): an Error's message followed by each
+  `cause` under it, said once, or a value that is no Error as text, an
+  object as its JSON. Twenty-odd Wisent programs (competitors-cli,
+  googleads-cli, metaads-cli, seo-cli, deep-analytics, entitlements-rotator,
+  people-rotator, ssh-auth-router, las, kronika, weles-web, wisent-trade, …)
+  each kept the same function as a file of their own; the products that
+  depend on `@wisent/errors` import it from here (`tests/cause/of.mjs`).
+  Written and read; nothing was built or run.
+
+### `Declared`: the raised cause products kept a copy of
+
+- Kupiec, most-core, probierz, skryba, skrzynka, spis, ster, stado and
+  stado-product each kept a type holding a `&'static Cause` and the values
+  its sentences are filled with, displayed as its refusal, and found beneath
+  wrapping errors by walking the chain. `wisent_errors::Declared`
+  (`rust/src/operation/declared.rs`) is that type once, the Rust form of the
+  JS `DeclaredError`: `new(cause, values)`, `values()`, `sentence()`,
+  `fix()`, `exit_code(failure_exit)`, `code(operations)` (the full id) and
+  `in_chain(error)`; `Display` is `Cause::refusal`. A product keeps only what
+  is its own (an HTTP status, an operation, a context) beside it
+  (`tests/declared/raise.rs`). Written and read; nothing was built or run.
+
+### Turning Swift telemetry off drops the queue, or says it could not
+
+- `setLevel(.off)` promises that turning telemetry off drops what waits, but
+  removed the queue with `try?`, so a refused removal kept the events, which
+  went out if telemetry was turned on again. A sent event's removal was
+  dropped the same way, so the next flush sent it again with nothing said.
+  Both now remove through `remove(_:what:left:)` (`Telemetry/Files.swift`):
+  a missing file is what removal wanted, any other failure throws
+  `TelemetryError.unwritable` from `setLevel`, and stops `flush` naming the
+  event, as the Rust port already did (`telemetry/mod.rs`,
+  `delivery/deliver.rs`). Written and read; nothing was built or run.
+
+### Telemetry's own causes pass the template rules they enforce
+
+- Five telemetry causes (`store-unwritable`, `file-unreadable`,
+  `collector-unreachable`, `flush-unstarted`, `support-unreachable`) put the
+  raw `{error}` in their cause, which `template_problems` refuses outside
+  `observed`, and `collector-answer-unreadable` wrote the collector's
+  `{"ok": true}` as literal braces, which it reads as a malformed
+  placeholder; `tests/telemetry/delivery.rs::every_declared_cause_has_its_test_here`
+  checks `operation.problems()` over all of them. The causes name the
+  reason `{why}` and the accepted answer `{accepted}`, passed at every raise
+  site in `rust/src/telemetry`, so every sentence reads as before. Written
+  and read; nothing was built or run.
+
+### `Error.explained` says an encoding failure
+
+- An `EncodingError` bridged to "The data couldn't be written because it isn't in
+  the correct format. (NSCocoaErrorDomain 4866)", without the value refused or the
+  field it stood at, so apps dumped it with `String(describing:)` instead. It is
+  said as `<type> <value> cannot be encoded at <coding path>: <encoder's reason>`
+  (`swift test --filter ExplainedTests`,
+  `testAnEncodingFailureNamesTheValueThePathAndTheEncodersReason`).
+
+### `ci/check.mjs` runs the node tests
+
+- Nothing ran this package's node tests before a push, which is how six failing
+  ones reached main unseen. `node ci/check.mjs`, what must hold before this package
+  ships, now runs every `tests/<area>/*.mjs` with `node --test` and fails naming each
+  failing test (`the node tests pass (14 files)`).
+
+### The guards read the trees their own tests make, and every node test passes
+
+- `ci/no-handrolled-envelope.mjs` and `ci/find-implementations.mjs` skipped every
+  file under the package's own folder, so the trees their tests write under
+  `target/real-tests` were never read: the guard reported a clean tree and the census
+  found nothing (`a_hand_built_envelope_is_listed` and the three census cases failed),
+  and a sibling folder whose name only began like the package's was skipped too. Both
+  now ask `packageSource` in `ci/input.mjs`: the package's own source, by resolved
+  path, but not what a build or a test writes under `target/` or `.build/`.
+- `node ci/error-standard.mjs catalogue --entries` printed an entry no functionality
+  starts as one bare sentence; it is the declared refusal, `Error:`, `fix:` and
+  `cause:`, like every other refusal the lint lists.
+- `a_use_no_part_declares_is_refused` replaced a uses list `tools.json` no longer
+  holds, so the catalogue stayed valid and the case failed; it edits the census's
+  list and fails at once if its edit changes nothing. `node --test` over `tests/lint`,
+  `tests/tools`, `tests/declaration`, `tests/envelope` and `tests/warnings`: 62 of 62.
+
+### Every Swift app reads JSON through one described decoding
+
+- `WisentErrors` exports `JSONDecoder.decodeDescribed`, which throws
+  `DescribedDecodingError` ("`<Type>` could not be decoded: `<reason>`", the reason
+  `Error.explained` says for the `DecodingError` it carries), and
+  `JSONSerialization.describedObject`, which throws `DescribedJSONError` with the
+  character and position Foundation stopped at. Thirteen apps keep their own
+  `DescribedDecoding.swift`, copies that drift in wording and wrapping; an app that
+  depends on this release drops its copy for this one. Real tests:
+  `tests/explained/DescribedTests.swift` (`swift test --filter DescribedTests`).
+
+### Every Swift app says a failure through one `Error.explained`
+
+- `WisentErrors` exports `Error.explained`: a declared description as declared, a
+  `DecodingError` with the coding path it stopped at, a Cocoa error with its domain and
+  code, any other error as its type and value, then each underlying error, read until the
+  chain ends or repeats. Twenty-six apps keep their own `ExplainedError.swift`, copies that
+  drift only in wrapping; an app that depends on this release drops its copy for this one.
+  Real tests:
+  `tests/explained/ExplainedTests.swift` (`swift test --filter ExplainedTests`).
+
+### The generator writes Rust without rustfmt
+
+- `node codegen/generate.mjs` wrote each Rust module through `rustfmt` so the push gate's
+  `cargo fmt --check` agreed with it; no Wisent repository runs rustfmt or a format gate any
+  more, so the modules are written as the renderers lay them out, and the three refusals that
+  formatting could raise (`edition-undeclared`, `rustfmt-absent`, `rustfmt-refused`) are gone with
+  their tests. The regenerated crate builds with kompilator and `--check` finds no drift.
+
+### Declarations say everything a reader needs, in every runtime
+
+- `fill` read `{value:?}` as a placeholder named `value:?`, never filled it and
+  left it in the sentence, and `Cause::problems` accepted it. The four
+  runtimes now read a template the same way (`parts`: a placeholder is
+  `{name}`, a lowercase letter then lowercase letters, digits and `_`), and
+  every placeholder the renderer will not fill is refused at the declaration,
+  naming the cause, the field, the placeholder and the name to write: a format
+  spec, an upper-case or dotted name, a `{` nothing closes, a `}` nothing
+  opened.
+- A cause whose `cause` is only the text it wraps (`{error}`, `{code}:
+  {reason}`) is refused, and a raw-message placeholder (`{error}`,
+  `{problem}`, `{message}`, `{body}`, `{stderr}`, ...) is refused in `failed`,
+  `cause` and `remedy`: it belongs in `observed`.
+- `node ci/error-standard.mjs catalogue --repository` refuses a placeholder no
+  raising site of the repository passes, reading `("name", value)`, `name:`,
+  `"name":` and `name=` in the source (`--sources` names where to read), and
+  accepts a cause whose test cannot be written locally when
+  `tests/untested-causes.json` lists it with the reason.
+- `Cause::failure` records a placeholder the raising code gave no value for
+  in `context["wisent_errors.unfilled"]`.
+- The rules and every sentence that refuses a declaration are one schema,
+  `catalogue/declaration.json`, generated into `rust/src/declaration.rs`,
+  `js/declaration.mjs`, `python/wisent_errors/declaration.py` and
+  `swift/Sources/WisentErrors/Declaration.swift`. Python and Swift gain
+  `Cause`, `Operation`, `fill`, `placeholders`, `unfilled`,
+  `template_problems` / `templateProblems`, `problems` and
+  `catalogue_problems` / `catalogueProblems`; Python gains `Warning` too.
+  Every refusal sentence now ends with what fixes it.
