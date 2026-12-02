@@ -15,7 +15,7 @@ public enum Code: String, CaseIterable, Sendable, Hashable, Codable {
     case auth
     case notFound = "not_found"
     case rateLimit = "rate_limit"
-    case timeout
+    case unanswered
     case infraDown = "infra_down"
     case refused
     case unknown
@@ -32,7 +32,7 @@ public enum Code: String, CaseIterable, Sendable, Hashable, Codable {
         case .auth: .warning
         case .notFound: .warning
         case .rateLimit: .warning
-        case .timeout: .error
+        case .unanswered: .error
         case .infraDown: .critical
         case .refused: .warning
         case .unknown: .error
@@ -46,7 +46,7 @@ public enum Code: String, CaseIterable, Sendable, Hashable, Codable {
         case .auth: false
         case .notFound: false
         case .rateLimit: true
-        case .timeout: true
+        case .unanswered: true
         case .infraDown: true
         case .refused: false
         case .unknown: false
@@ -60,7 +60,7 @@ public enum Code: String, CaseIterable, Sendable, Hashable, Codable {
         case .auth: false
         case .notFound: false
         case .rateLimit: false
-        case .timeout: true
+        case .unanswered: true
         case .infraDown: true
         case .refused: false
         case .unknown: false
@@ -74,7 +74,7 @@ public enum Code: String, CaseIterable, Sendable, Hashable, Codable {
         case .auth: 401 // https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml
         case .notFound: 404 // https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml
         case .rateLimit: 429 // https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml
-        case .timeout: 504 // https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml
+        case .unanswered: 504 // https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml
         case .infraDown: 503 // https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml
         case .refused: 403 // https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml
         case .unknown: 500 // https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml
@@ -88,7 +88,7 @@ public enum Code: String, CaseIterable, Sendable, Hashable, Codable {
         case .auth: "the credentials this command used were rejected"
         case .notFound: "what the command asked for is not there"
         case .rateLimit: "an upstream is throttling us"
-        case .timeout: "an upstream did not answer in time"
+        case .unanswered: "an upstream did not answer"
         case .infraDown: "infrastructure we depend on is unreachable"
         case .refused: "an explicit policy refused this command"
         case .unknown: "the command failed and we could not attribute the failure"
@@ -103,7 +103,7 @@ public enum Code: String, CaseIterable, Sendable, Hashable, Codable {
         case .auth: "the credentials the request presented"
         case .notFound: "what the request named"
         case .rateLimit: "the pace of the requests, not their content"
-        case .timeout: "our failure"
+        case .unanswered: "our failure"
         case .infraDown: "our failure"
         case .refused: "a rule we wrote, not the request's credentials"
         case .unknown: "not yet attributed to either side"
@@ -123,11 +123,11 @@ public enum Code: String, CaseIterable, Sendable, Hashable, Codable {
         case 403: .auth // https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml
         case 404: .notFound // https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml
         case 407: .auth // https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml
-        case 408: .timeout // https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml
+        case 408: .unanswered // https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml
         case 410: .notFound // https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml
         case 429: .rateLimit // https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml
         case 501: .config // https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml
-        case 504: .timeout // https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml
+        case 504: .unanswered // https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml
         case 505: .config // https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml
         case 500...599: .infraDown // https://www.rfc-editor.org/rfc/rfc9110.html#section-15
         default: .unknown

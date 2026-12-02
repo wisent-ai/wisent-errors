@@ -10,16 +10,21 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fromUpstreamStatus, retryable, whose } from '../../js/index.mjs';
 
-test('payment_required_is_the_credentials_account', () => {
+function payment_required_is_the_credentials_account() {
   const code = fromUpstreamStatus(402);
   assert.equal(code, 'auth');
   assert.equal(whose(code), 'the credentials the request presented');
   assert.equal(retryable(code), false);
-});
+}
 
-test('payment_required_stays_apart_from_its_neighbours', () => {
+function payment_required_stays_apart_from_its_neighbours() {
   assert.equal(fromUpstreamStatus(400), 'unknown');
   assert.equal(fromUpstreamStatus(401), 'auth');
   assert.equal(fromUpstreamStatus(403), 'auth');
   assert.equal(fromUpstreamStatus(404), 'not_found');
+}
+
+test('upstream_payment_required_is_the_credentials_account_apart_from_its_neighbours', async () => {
+  await payment_required_is_the_credentials_account();
+  await payment_required_stays_apart_from_its_neighbours();
 });

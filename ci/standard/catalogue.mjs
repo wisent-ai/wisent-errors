@@ -36,23 +36,65 @@ function listingProblems(operation, cause) {
 }
 
 /**
- * The untested causes a repository lists, `{ path, tests: Map<test, reason> }`:
- * tests/untested-causes.json, each entry a test path a cause names and why no
- * local state can provoke it. A repository whose every cause is tested keeps
- * no such file.
+ * The untested causes a repository lists, `{ path, tests: Map<test, reason>,
+ * entries }`: tests/untested-causes.json, each entry a test path a cause
+ * names, why no local state can provoke it, and `needs`: the real component a
+ * test of it lacks (an account, a device, a host that is not the operator's),
+ * or null when only corrupted state, a hand edit, an OS or hardware fault or a
+ * defect of the program itself reaches the cause. A repository whose every
+ * cause is tested keeps no such file.
  */
 function untestedListing(repository) {
   const path = join(repository, 'tests', 'untested-causes.json');
   const tests = new Map();
-  if (!existsSync(path)) return { path, tests };
-  const listed = readJsonInput(path, 'the untested causes', 'a list of {"test": "tests/<area>/<file>::<name>", "reason": "..."}', (value) => (Array.isArray(value) ? null : describe(value)));
+  const entries = [];
+  if (!existsSync(path)) return { path, tests, entries };
+  const listed = readJsonInput(path, 'the untested causes', 'a list of {"test": "tests/<area>/<file>::<name>", "reason": "...", "needs": "..." or null}', (value) => (Array.isArray(value) ? null : describe(value)));
   listed.forEach((entry, index) => {
-    if (typeof entry?.test !== 'string' || typeof entry?.reason !== 'string' || !entry.reason.trim()) {
-      refuse(CATALOGUE, 'untested-listing-malformed', { untested: path, position: String(index + 1), found: describe(entry), count: String(listed.length), example: '{"test": "tests/<area>/<file>::<name>", "reason": "why no local state provokes it"}' });
+    const needs = entry !== null && typeof entry === 'object' && Object.hasOwn(entry, 'needs') ? entry.needs : undefined;
+    const needsStated = needs === null || (typeof needs === 'string' && needs.trim() !== '');
+    if (typeof entry?.test !== 'string' || typeof entry?.reason !== 'string' || !entry.reason.trim() || !needsStated) {
+      refuse(CATALOGUE, 'untested-listing-malformed', { untested: path, position: String(index + 1), found: describe(entry), count: String(listed.length), example: UNTESTED_EXAMPLE });
     }
     tests.set(entry.test, entry.reason);
+    entries.push({ test: entry.test, needs });
   });
-  return { path, tests };
+  return { path, tests, entries };
+}
+
+/** How a malformed entry of the untested causes is written instead. */
+const UNTESTED_EXAMPLE =
+  '{"test": "tests/<area>/<file>::<name>", "reason": "why no local state provokes it", "needs": "the real component a test of it lacks", or null when only corrupted state, a hand edit, an OS or hardware fault or a defect of the program reaches it}';
+
+/**
+ * The verification debt of a repository's untested causes: how many it
+ * lists, how many wait on a real component no test has yet (`open`), and
+ * each such component with the tests that wait on it, the one most waited on
+ * first. A cause in debt guards a path no test has run, so what it guards is
+ * unverified whatever the rest of the suite says. Null when the repository
+ * lists no untested cause.
+ */
+function debtRegister(untested) {
+  if (untested === null || untested.entries.length === 0) return null;
+  const waiting = new Map();
+  for (const { test, needs } of untested.entries) {
+    if (needs === null) continue;
+    if (!waiting.has(needs)) waiting.set(needs, []);
+    waiting.get(needs).push(test);
+  }
+  const needs = [...waiting].map(([component, tests]) => ({ needs: component, tests })).sort((one, other) => other.tests.length - one.tests.length || one.needs.localeCompare(other.needs));
+  const open = needs.reduce((sum, component) => sum + component.tests.length, 0);
+  return { untested: untested.path, listed: untested.entries.length, open, needs };
+}
+
+/** The register's lines as `catalogue` prints them on every run of a repository listing untested causes. */
+export function debtLines(debt) {
+  if (debt === null) return [];
+  const closed = debt.listed - debt.open;
+  return [
+    `verification debt of ${debt.untested}: ${debt.open} of ${debt.listed} untested cause(s) wait on a real component no test has yet, so the paths they guard are unverified; ${closed} only corrupted state, a hand edit, an OS or hardware fault or a defect of the program reaches`,
+    ...debt.needs.map((component) => `  needs ${component.needs}: ${component.tests.length} test(s): ${component.tests.join(', ')}`),
+  ];
 }
 
 export function checkCatalogue(path, repository, entriesPath, sources = null) {
@@ -92,7 +134,8 @@ export function checkListing(operations, repository, entriesPath, sources = null
         for (const field of FIELDS) {
           for (const name of placeholders(String(cause[field] ?? ''))) {
             if (passed.names.has(name)) continue;
-            problems.push(line('placeholder-unpassed', { operation: id, cause_id: cause.id, field, placeholder: `{${name}}`, name, repository, sites: String(passed.files), passed: [...passed.names].sort().slice(0, 40).join(', ') || 'none' }));
+            const names = [...passed.names].sort();
+            problems.push(line('placeholder-unpassed', { operation: id, cause_id: cause.id, field, placeholder: `{${name}}`, name, repository, sites: String(passed.files), passed: names.length ? names.join(', ') : 'none' }));
           }
         }
       }
@@ -115,7 +158,7 @@ export function checkListing(operations, repository, entriesPath, sources = null
       }
     }
   }
-  return { report, unstarted };
+  return { report, unstarted, debt: debtRegister(untested) };
 }
 
 /** The operation-level rules a listing can be held to, in the library's sentences. */
