@@ -1,6 +1,7 @@
 // Render docs/errors/<area>.md: every failure this package declares of its
-// own, one page per part of catalogue/failures/, each cause anchored where
-// its refusal's `cause:` line points.
+// own, one page per area of catalogue/failures/ (an area may span parts in a
+// subfolder, as lint/commands.json and lint/layers.json), each cause anchored
+// where its refusal's `cause:` line points.
 
 const RUNTIMES = { rust: 'Rust', js: 'JavaScript', python: 'Python', swift: 'Swift' };
 
@@ -20,14 +21,17 @@ function section(operation) {
     // (https://docs.rs/clap/latest/clap/error/struct.Error.html#method.exit); a retryable code exits
     // EX_UNAVAILABLE, 69 (https://man.freebsd.org/cgi/man.cgi?query=sysexits); anything else exits its
     // declared status or 1, a failure (https://pubs.opengroup.org/onlinepubs/9799919799/functions/exit.html).
-    const exit = cause.usage ? 2 : ['rate_limit', 'timeout', 'infra_down'].includes(cause.code) ? 69 : cause.exit ?? 1;
+    const exit = cause.usage ? 2 : ['rate_limit', 'unanswered', 'infra_down'].includes(cause.code) ? 69 : cause.exit ?? 1;
+    // The class the refusal prints, as rust/src/operation/causes/class.rs's `Class::of` names it: a
+    // usage cause is `usage`, whatever code it carries.
+    const kind = cause.usage ? 'usage' : cause.code;
     text +=
       `\n<a id="${operation.id.replaceAll('.', '-')}-${cause.id}"></a>\n\n### \`${operation.id}.${cause.id}\`\n\n` +
       `- **What failed:** ${cause.failed}\n` +
       `- **Cause:** ${cause.cause}\n` +
       `- **Observed state shown:** ${cause.observed}\n` +
       `- **Fix:** ${cause.remedy}\n` +
-      `- **Code:** \`${cause.code}\`, exit ${exit}\n` +
+      `- **Class:** \`${kind}\`, exit ${exit}\n` +
       `- **Test:** ${tests}\n`;
   }
   return text;
@@ -37,13 +41,13 @@ function section(operation) {
 export function pages(parts, loader) {
   const areas = new Map();
   for (const part of parts) {
-    const list = areas.get(part.area) ?? [];
-    list.push(...part.operations);
-    areas.set(part.area, list);
+    const list = areas.get(part.area);
+    if (list === undefined) areas.set(part.area, [...part.operations]);
+    else list.push(...part.operations);
   }
-  const tools = areas.get('tools') ?? [];
-  tools.push(loader);
-  areas.set('tools', tools);
+  const tools = areas.get('tools');
+  if (tools === undefined) areas.set('tools', [loader]);
+  else tools.push(loader);
   return [...areas.entries()].map(([area, operations]) => ({
     area,
     body:

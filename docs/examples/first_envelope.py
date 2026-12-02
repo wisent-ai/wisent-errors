@@ -19,7 +19,7 @@ refused = failure(
     failure_point="toy.vault.read",
     code="infra_down",
     service="toy",
-    detail="connection refused (127.0.0.1:9700)",
+    detail="connection refused (192.0.2.10:9700)",
 )
 envelope = failure(
     failure_point="toy.job.credentials",
@@ -34,8 +34,8 @@ print("render:", render(envelope))
 for row in chain(envelope):
     print("  " + row)
 
-print("from_upstream_status(407):", from_upstream_status(407))
-print("from_upstream_status(501):", from_upstream_status(501))
+print("from_upstream_status(407):", from_upstream_status(407))  # 407 Proxy Authentication Required: https://www.rfc-editor.org/rfc/rfc9110#section-15.5.8
+print("from_upstream_status(501):", from_upstream_status(501))  # 501 Not Implemented: https://www.rfc-editor.org/rfc/rfc9110#section-15.6.2
 print(f"exit_code('infra_down', 3): {exit_code('infra_down', 3)} (RETRY_EXIT = {RETRY_EXIT})")
 print("exit_code('not_found', 3):", exit_code("not_found", 3))
 print("code_or_none('offline'):", code_or_none("offline"))

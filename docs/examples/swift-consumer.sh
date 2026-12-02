@@ -104,7 +104,7 @@ server.listen({ host: loopback.address, port: 0 }, () => {
 });
 COLLECTOR
 
-(cd "$WORK/consumer" && swift build 2>&1 | tail -n 1)
+(cd "$WORK/consumer" && swift build 2>&1)
 
 # The collector publishes its address through a named pipe: the shell's read
 # returns exactly when the collector has bound, so the consumer never sends to
