@@ -3,7 +3,7 @@
 // The `/codes` subpath is what a product imports when it wants only the derived
 // values and keeps its own renderer, which is most of the fleet.
 
-export type Code = 'config' | 'auth' | 'not_found' | 'rate_limit' | 'timeout' | 'infra_down' | 'refused' | 'unknown';
+export type Code = 'config' | 'auth' | 'not_found' | 'rate_limit' | 'unanswered' | 'infra_down' | 'refused' | 'unknown';
 export type Severity = 'warning' | 'error' | 'critical';
 
 export interface Meaning {

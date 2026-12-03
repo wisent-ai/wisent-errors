@@ -90,7 +90,9 @@ export function failure({ failurePoint, code, service, impact, detail, remedy, c
  * in `context` under a `wisent_errors.` key, so the defect travels in the data
  * instead of becoming an exception raised inside a `catch`.
  */
-export function failureOrFallback(fields = {}) {
+export function failureOrFallback(stated) {
+  // A report naming no field at all is the fallback with every field noted absent.
+  const fields = { ...stated };
   const notes = {};
 
   let point = optional(fields.failurePoint);

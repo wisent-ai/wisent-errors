@@ -5,7 +5,7 @@
 
 use std::path::PathBuf;
 
-use serde_json::{json, Value};
+use dane::{json, Value};
 
 use super::{acceptable_collector, store, Telemetry};
 use crate::failures as own;
@@ -88,8 +88,8 @@ impl Telemetry {
             "email": report.email.map(str::trim).filter(|email| !email.is_empty()),
             "failure": failure,
         });
-        let answer = exchange(
-            ureq::post(&address).set("content-type", "application/json"),
+        let (answer, status) = exchange(
+            wolanie2::post(&address).set("content-type", "application/json"),
             Some(&body),
             &address,
             "filing a support report",
@@ -107,7 +107,7 @@ impl Telemetry {
                 &[
                     ("address", &address),
                     ("answer", &answer.to_string()),
-                    ("status", "201"),
+                    ("status", &status),
                 ],
             ));
         };
@@ -152,7 +152,7 @@ impl Telemetry {
             if path.extension().and_then(|e| e.to_str()) != Some("json") {
                 continue;
             }
-            if let Some(report) = store::read_json(&path, "a support report's key", product, product)? {
+            if let Some(report) = store::read_key(&path, product)? {
                 kept.push(report);
             }
         }
@@ -165,7 +165,7 @@ impl Telemetry {
                 let key = report["access_key"].as_str().unwrap_or_default();
                 let url = format!("{address}/{id}");
                 match exchange(
-                    ureq::get(&url).set("authorization", &format!("Bearer {key}")),
+                    wolanie2::get(&url).set("authorization", &format!("Bearer {key}")),
                     None,
                     &url,
                     &format!("reading report {id}"),
@@ -173,7 +173,7 @@ impl Telemetry {
                     product,
                     STATUS_POINT,
                 ) {
-                    Ok(state) => state,
+                    Ok((state, _)) => state,
                     Err(failure) => json!({
                         "id": id,
                         "subject": report["subject"],
@@ -195,17 +195,18 @@ impl Telemetry {
     }
 }
 
-/// One request to support and its JSON answer, or the refusal that names
-/// what was being done, at which address, and why it stopped.
+/// One request to support, its JSON answer and the HTTP status it came with,
+/// or the refusal that names what was being done, at which address, and why
+/// it stopped.
 fn exchange(
-    request: ureq::Request,
+    request: wolanie2::Request,
     body: Option<&Value>,
     address: &str,
     doing: &str,
     observed: &str,
     product: &str,
     point: &str,
-) -> Result<Value, Failure> {
+) -> Result<(Value, String), Failure> {
     let answer = match body {
         Some(body) => request.send_string(&body.to_string()),
         None => request.call(),
@@ -222,22 +223,20 @@ fn exchange(
         Ok(response) => {
             let status = response.status().to_string();
             let text = read_answer(response, &common, product, point)?;
-            serde_json::from_str::<Value>(&text)
-                .ok()
-                .filter(Value::is_object)
-                .ok_or_else(|| {
-                    own::SUPPORT_EXCHANGE_SUPPORT_ANSWER_UNREADABLE.failure(
-                        point,
-                        product,
-                        &[("address", address), ("answer", &text), ("status", &status)],
-                    )
-                })
+            match dane::from_str::<Value>(&text).ok().filter(Value::is_object) {
+                Some(answer) => Ok((answer, status)),
+                None => Err(own::SUPPORT_EXCHANGE_SUPPORT_ANSWER_UNREADABLE.failure(
+                    point,
+                    product,
+                    &[("address", address), ("answer", &store::one_line(&text)), ("status", &status)],
+                )),
+            }
         }
-        Err(ureq::Error::Status(status, response)) => {
+        Err(wolanie2::Error::Status(status, response)) => {
             let text = read_answer(response, &common, product, point)?;
             // Support refuses with {"error": {"message": …}}; anything else
             // came from an address that is not support.
-            let said = serde_json::from_str::<Value>(&text)
+            let said = dane::from_str::<Value>(&text)
                 .ok()
                 .and_then(|answer| answer["error"]["message"].as_str().map(str::to_owned)
                     .or_else(|| answer["error"]["code"].as_str().map(str::to_owned)));
@@ -251,11 +250,11 @@ fn exchange(
                 None => Err(own::SUPPORT_EXCHANGE_SUPPORT_ANSWER_UNREADABLE.failure(
                     point,
                     product,
-                    &[("address", address), ("answer", &text), ("status", &status)],
+                    &[("address", address), ("answer", &store::one_line(&text)), ("status", &status)],
                 )),
             }
         }
-        Err(ureq::Error::Transport(transport)) => {
+        Err(wolanie2::Error::Transport(transport)) => {
             let error = transport.to_string();
             let mut values = common.to_vec();
             values.push(("why", error.as_str()));
@@ -268,7 +267,7 @@ fn exchange(
 /// status came is support-unreachable naming that status and why, as the
 /// collector's is, never an empty answer.
 fn read_answer(
-    response: ureq::Response,
+    response: wolanie2::Response,
     common: &[(&str, &str)],
     product: &str,
     point: &str,

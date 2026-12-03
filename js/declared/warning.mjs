@@ -27,7 +27,7 @@ export const HAZARDS = Object.freeze({
 });
 
 /** The effect and what it costs, as one sentence. */
-export function warningSentence(warning, values = {}) {
+export function warningSentence(warning, values) {
   return `${fill(warning.effect, values)}; ${fill(warning.consequence, values)}`;
 }
 
@@ -36,7 +36,7 @@ export function warningSentence(warning, values = {}) {
  * done, what keeps a way back and how to go ahead. A functionality answers
  * this only when it did nothing.
  */
-export function unconfirmed(warning, values = {}) {
+export function unconfirmed(warning, values) {
   return `${warningSentence(warning, values)}; nothing was done. Before confirming: ${fill(warning.safeguard, values)}. To go ahead: ${fill(warning.confirm, values)}`;
 }
 

@@ -30,7 +30,7 @@
 import { catalogue as listing } from '../js/index.mjs';
 import { Words } from './support/arguments.mjs';
 import { EXIT_FAILURE, EXIT_SUCCESS, exitOf, guarded, ownOperations, refusalText } from './support/refuse.mjs';
-import { checkCatalogue } from './standard/catalogue.mjs';
+import { checkCatalogue, debtLines } from './standard/catalogue.mjs';
 import { scanSources } from './standard/scan.mjs';
 
 const USAGE =
@@ -61,10 +61,11 @@ function catalogue(words, asJson) {
   const sources = words.option('--sources');
   const entriesPath = words.option('--entries');
   const [path] = words.operands('exactly one catalogue file', (count) => count === 1);
-  const { report, unstarted } = checkCatalogue(path, repository, entriesPath, sources === null ? null : sources.split(','));
+  const { report, unstarted, debt } = checkCatalogue(path, repository, entriesPath, sources === null ? null : sources.split(','));
   const failing = report.filter((entry) => entry.problems.length > 0);
   if (asJson) {
-    console.log(JSON.stringify({ operations: report, unstarted }, null, 2));
+    // `debt` is there whenever the repository lists untested causes, passed or refused.
+    console.log(JSON.stringify({ operations: report, unstarted, ...(debt === null ? {} : { debt }) }, null, 2));
   } else {
     for (const entry of report) {
       console.log(`${entry.problems.length === 0 ? 'ok  ' : 'FAIL'}  ${entry.operation}: ${entry.causes} declared cause(s)`);
@@ -77,6 +78,7 @@ function catalogue(words, asJson) {
     console.log(
       `${report.length} functionalit${report.length === 1 ? 'y' : 'ies'}, ${report.length - failing.length} with a complete catalogue, ${failing.length} refused; ${unstarted.length} entr${unstarted.length === 1 ? 'y' : 'ies'} starting no declared functionality`,
     );
+    for (const line of debtLines(debt)) console.log(line);
   }
   if (failing.length > 0) return exitOf('wisent_errors.lint.catalogue', 'declaration-refused');
   return unstarted.length > 0 ? exitOf('wisent_errors.lint.catalogue', 'entry-unstarted') : EXIT_SUCCESS;

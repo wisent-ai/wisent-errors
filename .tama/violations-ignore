@@ -21,3 +21,17 @@ rust/src/codes.rs
 #   README.md — GitHub shows it on the repository page
 #   package.json — npm
 .
+
+# Written by codegen/generate.mjs from catalogue/failures/: one page per
+# failure area under docs/errors/ (each cause's docs link names its page by
+# that path, published at github.com/wisent-ai/wisent-errors/blob/main/docs/errors/),
+# and each language's own failures, Rust in rust/src/failures/ and Swift in
+# swift/Sources/WisentErrors/Own/. A person edits the catalogue; the
+# generator writes these whole, as many as the catalogue has areas.
+docs/errors/
+rust/src/failures/telemetry.rs
+swift/Sources/WisentErrors/Own/OwnFailuresSwiftCli.swift
+#
+# One catalogue per failure area, named as the docs page codegen publishes
+# for it: the folder holds as many files as the product has areas.
+catalogue/failures

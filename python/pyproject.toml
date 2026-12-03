@@ -1,6 +1,6 @@
 [project]
 name = "wisent-errors"
-version = "1.0.0"
+version = "2.6.38"
 description = "The Wisent failure envelope: one vocabulary, one shape, one place to look it up."
 requires-python = ">=3.9"
 # Deliberately no dependencies. A package every product has to adopt must be
@@ -12,4 +12,4 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-packages = ["wisent_errors"]
+packages = ["wisent_errors", "wisent_errors.raising"]
