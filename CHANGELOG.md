@@ -1,0 +1,63 @@
+# Changelog
+
+## Unreleased
+
+- A refused collector address, a refused event and an answer that is not the
+  collector's now tell the user to name "the telemetry collector" and "the
+  collector deployment" instead of the internal name of the service behind it.
+
+- A write that a process dying cut short no longer leaves its
+  `<file>.partial` beside the telemetry files for good: each partial names its
+  writer's process, and the next write of that file or listing of the queue
+  removes one whose writer is gone.
+
+- The README and `docs/command-line.md` build the `wisent-errors` program with
+  kompilator from a checkout instead of `cargo install`, and say that the
+  plan compiles `cli-output` and `diagnosis`, not `telemetry`.
+
+- A placeholder no site passes lists every name the sites pass (was: the first 40).
+
+- `wisent_errors.inventory.list` and `node tests/inventory.mjs` are gone with
+  `tests/tools/inventory.mjs`: the fleet's revision probes are played by Oko
+  (`oko/rust/src/defects/closing/probes`), so no repository keeps a copy.
+  `ci/check.mjs` no longer reads `tests/inventory.mjs` as a raising site, and
+  `tests/tools/errors.mjs` reads `ship.check`'s `vocabulary-differs` as its
+  example of a listed cause.
+
+- `Fault`, `Fallible` and `Within` carry a failure through `?` in a program
+  that reports rather than matches: `within`/`within_with` say what each
+  layer was doing and keep the value they are given, so `downcast_ref` still
+  finds a typed layer; `above` raises an error that `layers()` yields as
+  itself; `fault!`, `fail!` and `require!` make, return and assert one, an
+  error given to `fault!` staying the error it is. `{:#}` joins every layer
+  with `: `, and a `main` returning one prints `Caused by:` under the
+  outermost layer. Every Wisent program that took these from `anyhow` takes
+  them from here.
+- `wisent-errors-swift` refuses an option that takes one value when it is
+  given more than once (`wisent_errors.swift_cli.arguments.option-repeated`,
+  naming every value given), instead of running on the last one. Proved by
+  `tests/declaration/DeclarationRuleTests.swift::test_declaration_cause_holds_one_cause_to_every_declaration_rule`,
+  which now also asserts each required field left out, an unknown option, an
+  option without its value and an operand.
+- `tests/telemetry/support.rs` no longer posts to httpbin.org, a public
+  service standing in for an address that is not support; the real
+  collector's origin still provokes `support-answer-unreadable`.
+- A rendered failure says its own code's summary and whose it is, so a
+  failure that is not an outage no longer reads as a policy refusal of the
+  request or its credentials. Proved by
+  `tests/envelope/build.rs::envelope_build_refuses_what_it_cannot_do_and_does_the_rest`.
+- `telemetry status` names an installation or delivery file it cannot read
+  as `{"unreadable": …}` with the refusal's sentence, as `level` and `queued`
+  do, instead of `null`. Proved by
+  `tests/telemetry/store.rs::telemetry_status_says_every_file_as_it_finds_it`.
+- Turning Swift telemetry off throws the store's refusal when the queue
+  cannot be removed instead of dropping it with `try?`.
+  Proved by
+  `tests/telemetry/swift/ConsentAndStoreTests.swift::test_turning_off_names_a_queue_it_cannot_remove`.
+- An upstream's 501 and 505 are both `config` in every runtime's catalogue.
+  Proved by `tests/upstream/server-side.mjs`.
+
+- [Unreleased (part 1)](changelog/unreleased/1/part-1.md)
+- [Unreleased (part 2)](changelog/unreleased/1/part-2.md)
+- [Unreleased (part 3)](changelog/unreleased/1/part-3.md)
+- [Unreleased (part 4)](changelog/unreleased/1/part-4.md)
