@@ -1,51 +1,39 @@
-# Pinning a revision, and the codes the catalogue holds
+# Depending by version, and the codes the catalogue holds
 
-How a consumer names the revision it depends on, and why the catalogue holds
+How a consumer names the version it depends on, and why the catalogue holds
 the codes it holds.
 
-## Pin a commit, or a tag in SwiftPM
+## Depend on a version
 
-Every consumer names the exact revision in its own dependency spec, not just in a
-lockfile: npm, cargo and pip by the commit, SwiftPM by the version tag on it.
+Every consumer names a version range in its own dependency spec, never a
+commit; its lockfile records the exact resolution.
 
 ```
-npm    "@wisent/errors": "github:wisent-ai/wisent-errors#<sha>"
-cargo  wisent-errors = { git = "https://github.com/wisent-ai/wisent-errors", rev = "<sha>" }
-pip    wisent-errors @ git+https://github.com/wisent-ai/wisent-errors@<sha>#subdirectory=python
-spm    .package(url: "https://github.com/wisent-ai/wisent-errors.git", exact: "<tag>")
+npm    "@wisent/errors": "github:wisent-ai/wisent-errors#semver:^2.6.38"
+cargo  wisent-errors = { git = "https://github.com/wisent-ai/wisent-errors", version = "2.6" }
+pip    wisent-errors @ git+https://github.com/wisent-ai/wisent-errors@2.6.38#subdirectory=python
+spm    .package(url: "https://github.com/wisent-ai/wisent-errors.git", from: "2.6.38")
 ```
 
-SwiftPM pins a tag because it refuses a `revision:` dependency anywhere but in
-the root package: a Swift package another one depends on by version (a shared
-desktop library an app depends on) cannot itself depend on a commit, so every
-SwiftPM consumer names a tag with `exact:`. A version range (`"2.5.0"..<"3.0.0"`)
-is not a pin: it leaves the revision to `Package.resolved`, which a resolve
-moves; a consumer that holds one moves it to `exact:` when it next bumps. The
-tags are `<major>.<minor>.<patch>` with no prefix; Stado's queue cuts them on
-the commits it lands and on each commit a dependent's lock pins (its
-`version_tags`), and a tag, once pushed, never moves.
+The versions are the tags: `<major>.<minor>.<patch>` with no prefix. Stado's
+queue tags the commit it lands with the version counted along `main`'s first
+parents from the newest version tag (a library other products' locks depend
+on is tagged with nothing declared); a tag, once pushed, never moves.
+`package.json`, the rust package in `pakiety.json` and `python/pyproject.toml`
+state that version, so npm's
+`#semver:` range, which picks a tag and then checks the installed
+`package.json`, and kompilator's `version` requirement, which checks the
+crate's version at the git source, both read a version that matches the tag.
+Each change that lands moves the patch number by one in all three; a change to
+the catalogue, the schema or a derivation moves the minor or major part, by a
+tag its maintainers push.
 
-The `version` in `package.json`, `rust/Cargo.toml` and `python/pyproject.toml`
-stays `1.0.0`, below the tag line (`2.6.x`). Cargo checks it: customer-support-cli,
-email-sequencing-cli, humans-cli, kasa, kupiec, most, tama and user-feedback-cli
-declare `wisent-errors = { git = …, version = "1.0.0" }`, and cargo refuses a
-git source whose crate version does not meet that requirement, so raising it
-would refuse each of them at its next lock. It moves only together with those
-declarations. No other resolver reads it to choose a revision (npm and pip pin
-the commit, SwiftPM the tag), and the queue tags without editing it; it is
-never a pin, and `git describe --tags` says exactly where a checkout stands.
-
-Upgrading therefore costs one deliberate one-line bump per consumer, which is
-the price of the guarantee.
-
-Consumers may sit on different revisions, and that is stated rather than tidied:
-a consumer bumps when the diff it would pick up touches something it calls, and
-proves that diff before moving. The catalogue, the schema and the derivations
-are what every consumer must agree on; a revision that changes none of them is
-inert for a consumer that never calls what it added. An unpinned spec lets a
-product pick up a rule change and drop it again with no commit anywhere
-recording either move. A lockfile stops a checkout from drifting; it does not
-stop the command a person types.
+Consumers may sit on different versions, and that is stated rather than
+tidied: a consumer moves its range up when the change it would pick up touches
+something it calls, and proves that change before moving. The catalogue, the
+schema and the derivations are what every consumer must agree on; a version
+that changes none of them is inert for a consumer that never calls what it
+added. A lockfile stops a checkout from drifting between installs.
 
 ## The eighth code, decided
 

@@ -1,5 +1,5 @@
 // Real tests that a desktop app runs only the program the fleet signed: the
-// places are only ~/.local/bin and ~/.stado/bin of the home, a stand-in named
+// places are only ~/.local/bin and the bin directory of the authority's state directory of the home, a stand-in named
 // on PATH or by the product's old variable is never looked at, a stand-in
 // script or a copy of another signed program given the product's name is
 // refused as unverified, a refused program is not passed over for the next
@@ -18,7 +18,7 @@ import Security
 import XCTest
 
 final class FleetSignatureTests: XCTestCase {
-    private let program = InstalledProgram(name: "para", leading: ["-c"])
+    private let program = InstalledProgram(name: "example-program", leading: ["-c"])
 
     /// A home of the test's own, removed when the test ends.
     private func testHome() throws -> URL {
@@ -46,17 +46,17 @@ final class FleetSignatureTests: XCTestCase {
     }
 
     func testTheRequirementIsTheFleetsDesignatedOne() {
-        XCTAssertEqual(program.identifier, "com.wisent.para")
+        XCTAssertEqual(program.identifier, "com.wisent.example-program")
         XCTAssertEqual(
             FleetSignature.requirement(identifier: program.identifier),
-            #"identifier "com.wisent.para" and anchor apple generic and certificate leaf[subject.OU] = "LNTWB5B9DV""#)
+            #"identifier "com.wisent.example-program" and anchor apple generic and certificate leaf[subject.OU] = "LNTWB5B9DV""#)
     }
 
     func testThePlacesAreOnlyTheInstallerAndStadoBinDirectories() {
         let home = URL(fileURLWithPath: "/home/someone")
         XCTAssertEqual(
             program.candidates(home: home).map(\.path),
-            ["/home/someone/.local/bin/para", "/home/someone/.stado/bin/para"])
+            ["/home/someone/.local/bin/example-program", "/home/someone/\(Names.authority.stateDirectory)/bin/example-program"])
     }
 
     /// The forged caller of the audit (audit-rest-01.md row 39): a stand-in
@@ -65,20 +65,20 @@ final class FleetSignatureTests: XCTestCase {
     /// home, and a stand-in anywhere else is not found.
     func testAStandInOnPathOrNamedByTheOldVariableIsNeverLookedAt() throws {
         let home = try testHome()
-        try placed("bin/para", in: home)
+        try placed("bin/example-program", in: home)
         XCTAssertThrowsError(try program.executable(home: home)) { error in
             XCTAssertEqual(
                 error as? InstalledProgram.Failure,
                 .missing(searched: [
-                    home.appendingPathComponent(".local/bin/para").path,
-                    home.appendingPathComponent(".stado/bin/para").path,
+                    home.appendingPathComponent(".local/bin/example-program").path,
+                    home.appendingPathComponent("\(Names.authority.stateDirectory)/bin/example-program").path,
                 ]))
         }
     }
 
     func testAStandInScriptWhereTheInstallerPlacesTheProgramIsRefused() throws {
         let home = try testHome()
-        let standIn = try placed(".local/bin/para", in: home)
+        let standIn = try placed(".local/bin/example-program", in: home)
         XCTAssertThrowsError(try program.executable(home: home)) { error in
             guard case .unverified(let path, let reason)? = error as? InstalledProgram.Failure else {
                 return XCTFail("refused with \(error)")
@@ -94,7 +94,7 @@ final class FleetSignatureTests: XCTestCase {
     /// requirement unmet, not a broken signature.
     func testACopyOfAnotherSignedProgramGivenTheNameIsRefused() throws {
         let home = try testHome()
-        let copy = try placed(".stado/bin/para", in: home, copying: "/bin/sh")
+        let copy = try placed("\(Names.authority.stateDirectory)/bin/example-program", in: home, copying: "/bin/sh")
         XCTAssertThrowsError(try program.executable(home: home)) { error in
             guard case .unverified(let path, let reason)? = error as? InstalledProgram.Failure else {
                 return XCTFail("refused with \(error)")
@@ -106,8 +106,8 @@ final class FleetSignatureTests: XCTestCase {
 
     func testARefusedProgramIsNotPassedOverForTheNextPlace() throws {
         let home = try testHome()
-        let first = try placed(".local/bin/para", in: home)
-        try placed(".stado/bin/para", in: home, copying: "/bin/sh")
+        let first = try placed(".local/bin/example-program", in: home)
+        try placed("\(Names.authority.stateDirectory)/bin/example-program", in: home, copying: "/bin/sh")
         XCTAssertThrowsError(try program.executable(home: home)) { error in
             guard case .unverified(let path, _)? = error as? InstalledProgram.Failure else {
                 return XCTFail("refused with \(error)")
@@ -122,15 +122,15 @@ final class FleetSignatureTests: XCTestCase {
             XCTAssertEqual(
                 error as? InstalledProgram.Failure,
                 .missing(searched: [
-                    home.appendingPathComponent(".local/bin/para").path,
-                    home.appendingPathComponent(".stado/bin/para").path,
+                    home.appendingPathComponent(".local/bin/example-program").path,
+                    home.appendingPathComponent("\(Names.authority.stateDirectory)/bin/example-program").path,
                 ]))
         }
     }
 
     /// Whatever path a caller hands `run`, the process the kernel started
     /// is checked before it runs: /bin/sh is Apple's, not the fleet's
-    /// para, so it is killed suspended, writes nothing and is handed no input.
+    /// example-program, so it is killed suspended, writes nothing and is handed no input.
     func testAProcessThatIsNotTheFleetsIsKilledBeforeItRunsOrReadsItsInput() async throws {
         let home = try testHome()
         let marker = home.appendingPathComponent("ran")
@@ -148,13 +148,13 @@ final class FleetSignatureTests: XCTestCase {
     /// The path every app relies on: an installed fleet program found,
     /// started suspended, admitted by pid and run to its exit.
     func testAFleetSignedProgramIsAdmittedAndRuns() async throws {
-        let stado = InstalledProgram(name: "stado")
+        let authority = InstalledProgram(name: Names.authority.program)
         try XCTSkipUnless(
-            stado.candidates().contains { FileManager.default.isExecutableFile(atPath: $0.path) },
-            "no stado is installed in ~/.local/bin or ~/.stado/bin of this machine to admit")
-        let found = try stado.executable()
-        XCTAssertThrowsError(try FleetSignature.verify(file: found, identifier: "com.wisent.para"))
-        let outcome = try await stado.run(["--version"], executable: found)
+            authority.candidates().contains { FileManager.default.isExecutableFile(atPath: $0.path) },
+            "no \(Names.authority.program) is installed in ~/.local/bin or ~/\(Names.authority.stateDirectory)/bin of this machine to admit")
+        let found = try authority.executable()
+        XCTAssertThrowsError(try FleetSignature.verify(file: found, identifier: "com.wisent.example-program"))
+        let outcome = try await authority.run(["--version"], executable: found)
         XCTAssertEqual(outcome.status, 0, outcome.stderr)
         XCTAssertFalse(outcome.signalled)
     }

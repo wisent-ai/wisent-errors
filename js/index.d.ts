@@ -6,7 +6,7 @@
 // exist at all: a package every product has to adopt must be cheap to adopt, and
 // for a TypeScript app "cheap" means it type-checks.
 
-export type Code = 'config' | 'auth' | 'not_found' | 'rate_limit' | 'timeout' | 'infra_down' | 'refused' | 'unknown';
+export type Code = 'config' | 'auth' | 'not_found' | 'rate_limit' | 'unanswered' | 'infra_down' | 'refused' | 'unknown';
 export type Severity = 'warning' | 'error' | 'critical';
 
 /** Identifiers a reader needs to find the subject: a host, a subscription, a job. */
