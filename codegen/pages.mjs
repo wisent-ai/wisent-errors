@@ -3,7 +3,7 @@
 // subfolder, as lint/commands.json and lint/layers.json), each cause anchored
 // where its refusal's `cause:` line points.
 
-const RUNTIMES = { rust: 'Rust', js: 'JavaScript', python: 'Python', swift: 'Swift' };
+const RUNTIMES = { rust: 'Rust', js: 'JavaScript', swift: 'Swift' };
 
 function section(operation) {
   // A part gives entries as one list, or as one list per runtime.

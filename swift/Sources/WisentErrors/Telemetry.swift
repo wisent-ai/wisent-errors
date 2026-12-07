@@ -139,7 +139,7 @@ public final class WisentTelemetry: @unchecked Sendable {
     /// The public address Wisent's collector answers telemetry on. Every
     /// product sends here unless `WISENT_TELEMETRY_COLLECTOR_URL` names another
     /// collector, such as a self-hosted Echo or a test's.
-    public static let publicCollector = URL(string: "https://telemetry.wisent.com/api/analytics/mobile/collect")!
+    public static let publicCollector = URL(string: DeclaredOrigins.origin("telemetry.wisent.com") + "/api/analytics/mobile/collect")!
 
     /// The collector address and what named it: `WISENT_TELEMETRY_COLLECTOR_URL`,
     /// or `wisent-errors` for the public collector; an address that is not

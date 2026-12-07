@@ -11,7 +11,6 @@ commit; its lockfile records the exact resolution.
 ```
 npm    "@wisent/errors": "github:wisent-ai/wisent-errors#semver:^2.6.38"
 cargo  wisent-errors = { git = "https://github.com/wisent-ai/wisent-errors", version = "2.6" }
-pip    wisent-errors @ git+https://github.com/wisent-ai/wisent-errors@2.6.38#subdirectory=python
 spm    .package(url: "https://github.com/wisent-ai/wisent-errors.git", from: "2.6.38")
 ```
 
@@ -19,12 +18,11 @@ The versions are the tags: `<major>.<minor>.<patch>` with no prefix. Stado's
 queue tags the commit it lands with the version counted along `main`'s first
 parents from the newest version tag (a library other products' locks depend
 on is tagged with nothing declared); a tag, once pushed, never moves.
-`package.json`, the rust package in `pakiety.json` and `python/pyproject.toml`
-state that version, so npm's
+`package.json` and the rust package in `pakiety.json` state that version, so npm's
 `#semver:` range, which picks a tag and then checks the installed
 `package.json`, and kompilator's `version` requirement, which checks the
 crate's version at the git source, both read a version that matches the tag.
-Each change that lands moves the patch number by one in all three; a change to
+Each change that lands moves the patch number by one in both; a change to
 the catalogue, the schema or a derivation moves the minor or major part, by a
 tag its maintainers push.
 

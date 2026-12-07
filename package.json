@@ -1,6 +1,6 @@
 {
   "name": "@wisent/errors",
-  "version": "2.6.38",
+  "version": "2.6.39",
   "description": "The Wisent failure envelope: one vocabulary, one shape, one place to look it up.",
   "type": "module",
   "main": "js/index.mjs",
@@ -12,6 +12,10 @@
     "./codes": {
       "types": "./js/catalogue/codes.d.ts",
       "default": "./js/catalogue/codes.mjs"
+    },
+    "./testing": {
+      "types": "./js/testing/index.d.ts",
+      "default": "./js/testing/index.mjs"
     }
   },
   "files": [

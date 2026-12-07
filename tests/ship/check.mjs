@@ -58,7 +58,7 @@ const EXIT_FAILURE = 1;
 // Set in the passing run's environment: this file then runs inside a check of a copy, and copies the package no further.
 const NESTED = 'WISENT_ERRORS_SHIP_CHECK_NESTED';
 // What a checkout holds that is not the package: git's own, build output, caches.
-const SCRATCH = new Set(['.git', 'target', '.build', 'node_modules', '__pycache__', 'wisent_errors.egg-info']);
+const SCRATCH = new Set(['.git', 'target', '.build', 'node_modules']);
 const CODES = 'config, auth, not_found, rate_limit, unanswered, infra_down, refused, unknown';
 
 // The child's whole environment: PATH, and a home, temporary directory and XDG directories inside the case.
@@ -122,7 +122,7 @@ test(NAME, () => {
           `FAIL  ${node}\n` +
           '        wisent_errors.ship.check:\n' +
           `          reading the test wisent_errors.ship.check.vocabulary-differs names: ${join(copy, SELF)} is absent, and ${untested} does not list it with the reason it cannot be provoked locally; observed: ${SELF}::${NAME}; fix: write that test, name the one that provokes the cause, or list ${SELF}::${NAME} in ${untested} with why no local state can provoke it\n` +
-          ['js', 'rust', 'python', 'swift'].map((runtime) => `ok    this package's own ${runtime} failure catalogue holds (${count(runtime)} functionalities)\n`).join('') +
+          ['js', 'rust', 'swift'].map((runtime) => `ok    this package's own ${runtime} failure catalogue holds (${count(runtime)} functionalities)\n`).join('') +
           `ok    the node tests pass (${tests.length} files)\n` +
           `\n2 check(s) failed: schema and catalogue name the same codes; ${node}\n`,
         stderr: '',
@@ -153,7 +153,7 @@ test(NAME, () => {
             'ok    schema and catalogue name the same severities\n' +
             'ok    the failure point pattern is stated once\n' +
             `ok    ${node}\n` +
-            ['js', 'rust', 'python', 'swift'].map((runtime) => `ok    this package's own ${runtime} failure catalogue holds (${count(runtime)} functionalities)\n`).join('') +
+            ['js', 'rust', 'swift'].map((runtime) => `ok    this package's own ${runtime} failure catalogue holds (${count(runtime)} functionalities)\n`).join('') +
             `ok    the node tests pass (${tests.length + 1} files)\n` +
             '\nall checks passed\n',
           stderr: '',

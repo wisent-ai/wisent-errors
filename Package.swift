@@ -22,14 +22,18 @@ let package = Package(
         // drive their product through it; it says its failures through
         // WisentErrors, so it lives beside it.
         .library(name: "WisentProgram", targets: ["WisentProgram"]),
+        // Shared fleet client primitives (Stado service discovery, Skarbiec
+        // workload credentials, and deadlock-free child pipe draining).
+        .library(name: "WisentFleet", targets: ["WisentFleet"]),
         // The package's own command line, driving the three libraries the way
         // an app drives them (docs/guides/swift-reporter.md, "The command line").
         .executable(name: "wisent-errors-swift", targets: ["wisent-errors-swift"]),
     ],
     targets: [
-        .target(name: "WisentErrors", path: "swift/Sources/WisentErrors"),
+        .target(name: "WisentErrors", path: "swift/Sources/WisentErrors", resources: [.copy("origins.json")]),
         .target(name: "WisentTelemetryUI", dependencies: ["WisentErrors"], path: "swift/Sources/WisentTelemetryUI"),
         .target(name: "WisentProgram", dependencies: ["WisentErrors"], path: "swift/Sources/WisentProgram"),
+        .target(name: "WisentFleet", dependencies: ["WisentErrors"], path: "swift/Sources/WisentFleet"),
         .executableTarget(
             name: "wisent-errors-swift",
             dependencies: ["WisentErrors", "WisentTelemetryUI", "WisentProgram"],

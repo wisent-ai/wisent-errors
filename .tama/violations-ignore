@@ -9,6 +9,7 @@ assets/readme-banner.svg
 # generator instead of these copies.
 js/catalogue/codes.mjs
 rust/src/codes.rs
+swift/Sources/WisentErrors/Catalogue/Codes.swift
 # The repository root. Every file below is read from the root by the
 # tool named beside it, so none of them can move into a folder and the
 # five-files-per-folder rule cannot be met here. Written by
@@ -25,12 +26,15 @@ rust/src/codes.rs
 # Written by codegen/generate.mjs from catalogue/failures/: one page per
 # failure area under docs/errors/ (each cause's docs link names its page by
 # that path, published at github.com/wisent-ai/wisent-errors/blob/main/docs/errors/),
-# and each language's own failures, Rust in rust/src/failures/ and Swift in
-# swift/Sources/WisentErrors/Own/. A person edits the catalogue; the
-# generator writes these whole, as many as the catalogue has areas.
+# and each language's own failures, Rust in rust/src/failures/, JavaScript
+# in js/catalogue/failures.mjs and Swift in swift/Sources/WisentErrors/Own/,
+# each cause's docs link among them. A person edits the catalogue; the
+# generator writes these whole, as many as the catalogue has areas, and
+# `node codegen/generate.mjs --check` fails on any copy that drifts.
 docs/errors/
-rust/src/failures/telemetry.rs
-swift/Sources/WisentErrors/Own/OwnFailuresSwiftCli.swift
+rust/src/failures/
+js/catalogue/failures.mjs
+swift/Sources/WisentErrors/Own/
 #
 # One catalogue per failure area, named as the docs page codegen publishes
 # for it: the folder holds as many files as the product has areas.

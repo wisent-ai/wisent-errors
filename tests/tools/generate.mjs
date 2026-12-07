@@ -1,5 +1,5 @@
 // Real test of `node codegen/generate.mjs [--check]`, the generator that
-// writes the four runtimes' vocabulary, declaration rules and own failure
+// writes the three runtimes' vocabulary, declaration rules and own failure
 // catalogue from catalogue/, and with --check says which of them drifted
 // (docs/errors/tools.md, `wisent_errors.codegen.generate`, "Started through:
 // `node codegen/generate.mjs`, `node codegen/generate.mjs --check`"; the
@@ -10,7 +10,7 @@
 // Rule 4: the generator is this package's own command, started as the
 // process its maintainer and the gate start, with process.execPath. It
 // writes into the package it ships in, so it runs in a copy of the package
-// (catalogue/, codegen/, ci/, js/, rust/, python/, swift/, docs/) under
+// (catalogue/, codegen/, ci/, js/, rust/, swift/, docs/) under
 // target/real-tests/tools-generate-<pid>/package, whose generated files each
 // step edits, makes unwritable or unreadable, or adds to, the way a
 // maintainer's checkout ends up; nothing in the copy stands in for another
@@ -53,11 +53,11 @@ const USAGE = 'node codegen/generate.mjs [--check]';
 const EXIT_SUCCESS = 0;
 const EXIT_FAILURE = 1;
 const USAGE_EXIT = 2;
-// What a build, a Python install or a cache leaves in a checkout is not the package.
-const SCRATCH = new Set(['target', '.build', '__pycache__', 'wisent_errors.egg-info']);
+// What a build or a cache leaves in a checkout is not the package.
+const SCRATCH = new Set(['target', '.build']);
 const EDITED = 'js/catalogue/declaration.mjs';
 // js/index.mjs imports the JS modules, so an unreadable one stops Node before the generator runs; this file only the generator reads.
-const UNREADABLE = 'python/wisent_errors/declaration.py';
+const UNREADABLE = 'swift/Sources/WisentErrors/Catalogue/Declaration.swift';
 const STALE = 'swift/Sources/WisentErrors/Own/OwnFailuresRetired.swift';
 const UNREMOVABLE = 'rust/src/failures/retired.rs';
 const HAND = '// edited by hand\n';
@@ -93,7 +93,7 @@ test('generate_writes_what_the_catalogue_says_and_check_refuses_every_drift', ()
   const uid = process.getuid();
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(home, { recursive: true });
-  for (const part of ['catalogue', 'codegen', 'ci', 'js', 'rust', 'python', 'swift', 'docs']) {
+  for (const part of ['catalogue', 'codegen', 'ci', 'js', 'rust', 'swift', 'docs']) {
     cpSync(join(root, part), join(copy, part), { recursive: true, filter: (path) => !SCRATCH.has(basename(path)) });
   }
   const generate = (...words) => {

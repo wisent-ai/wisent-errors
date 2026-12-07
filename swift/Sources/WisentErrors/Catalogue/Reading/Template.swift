@@ -1,6 +1,6 @@
 // The `{name}` templates a cause or a warning is written in: how the renderer
 // reads them, and what in them it would never fill, read the same way as the
-// Rust, JavaScript and Python runtimes read them. `{` opens a placeholder the
+// Rust and JavaScript runtimes read them. `{` opens a placeholder the
 // next `}` closes unless another `{` comes first; what lies between is a
 // placeholder when it is a name (Declaration.placeholderPattern) and is kept
 // as written otherwise; a `}` no `{` opened is kept as written.

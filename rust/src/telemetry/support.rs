@@ -13,7 +13,7 @@ use crate::Failure;
 
 /// The public address Wisent's support takes reports on. Every product files
 /// here unless `WISENT_SUPPORT_URL` names another support service.
-pub const PUBLIC_SUPPORT: &str = "https://support.wisent.com/v1/public/reports";
+pub const PUBLIC_SUPPORT: &str = concat!(origin!("support.wisent.com"), "/v1/public/reports");
 
 const RUNTIME_SUPPORT: &str = "WISENT_SUPPORT_URL";
 const REPORT_POINT: &str = "wisent-errors.support.report";
@@ -88,8 +88,9 @@ impl Telemetry {
             "email": report.email.map(str::trim).filter(|email| !email.is_empty()),
             "failure": failure,
         });
+        let client = klient::blocking::Client::new();
         let (answer, status) = exchange(
-            wolanie2::post(&address).set("content-type", "application/json"),
+            client.post(&address).header("content-type", "application/json"),
             Some(&body),
             &address,
             "filing a support report",
@@ -164,8 +165,9 @@ impl Telemetry {
                 let address = report["address"].as_str().unwrap_or(PUBLIC_SUPPORT);
                 let key = report["access_key"].as_str().unwrap_or_default();
                 let url = format!("{address}/{id}");
+                let client = klient::blocking::Client::new();
                 match exchange(
-                    wolanie2::get(&url).set("authorization", &format!("Bearer {key}")),
+                    client.get(&url).header("authorization", format!("Bearer {key}")),
                     None,
                     &url,
                     &format!("reading report {id}"),
@@ -199,7 +201,7 @@ impl Telemetry {
 /// or the refusal that names what was being done, at which address, and why
 /// it stopped.
 fn exchange(
-    request: wolanie2::Request,
+    request: klient::blocking::RequestBuilder,
     body: Option<&Value>,
     address: &str,
     doing: &str,
@@ -207,10 +209,23 @@ fn exchange(
     product: &str,
     point: &str,
 ) -> Result<(Value, String), Failure> {
-    let answer = match body {
-        Some(body) => request.send_string(&body.to_string()),
-        None => request.call(),
+    let request = match body {
+        Some(body) => request.body(body.to_string()),
+        None => request,
     };
+    let answer = stado_wait::blocking_as(stado_wait::Kind::Network, point, doing, address, || {
+        let response = match request.send() {
+            Ok(response) => response,
+            Err(error) => return Err(error),
+        };
+        let status = response.status();
+        if status.is_success() {
+            Ok(Ok(response))
+        } else {
+            // A refusal status is support's answer, which ends the wait.
+            Ok(Err((status.as_u16(), response)))
+        }
+    });
     // support-refused and support-unreachable name `{product} support report`
     // in their remedy, so the product is one of their values.
     let common = [
@@ -220,8 +235,8 @@ fn exchange(
         ("product", product),
     ];
     match answer {
-        Ok(response) => {
-            let status = response.status().to_string();
+        Ok(Ok(response)) => {
+            let status = response.status().as_u16().to_string();
             let text = read_answer(response, &common, product, point)?;
             match dane::from_str::<Value>(&text).ok().filter(Value::is_object) {
                 Some(answer) => Ok((answer, status)),
@@ -232,7 +247,7 @@ fn exchange(
                 )),
             }
         }
-        Err(wolanie2::Error::Status(status, response)) => {
+        Ok(Err((status, response))) => {
             let text = read_answer(response, &common, product, point)?;
             // Support refuses with {"error": {"message": …}}; anything else
             // came from an address that is not support.
@@ -254,7 +269,7 @@ fn exchange(
                 )),
             }
         }
-        Err(wolanie2::Error::Transport(transport)) => {
+        Err(transport) => {
             let error = transport.to_string();
             let mut values = common.to_vec();
             values.push(("why", error.as_str()));
@@ -267,13 +282,13 @@ fn exchange(
 /// status came is support-unreachable naming that status and why, as the
 /// collector's is, never an empty answer.
 fn read_answer(
-    response: wolanie2::Response,
+    response: klient::blocking::Response,
     common: &[(&str, &str)],
     product: &str,
     point: &str,
 ) -> Result<String, Failure> {
-    let status = response.status();
-    response.into_string().map_err(|error| {
+    let status = response.status().as_u16();
+    response.text().map_err(|error| {
         let why = format!("HTTP {status} came and its body could not be read: {error}");
         let mut values = common.to_vec();
         values.push(("why", why.as_str()));

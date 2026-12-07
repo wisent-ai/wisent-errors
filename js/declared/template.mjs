@@ -1,7 +1,7 @@
 // The `{name}` templates a cause or a warning is written in: how the renderer
 // reads them, and what in them it would never fill. The Rust crate's
-// `operation::template`, Python's `template` and Swift's `Template.swift`
-// read a template the same way, so the four runtimes fill and refuse alike.
+// `operation::template` and Swift's `Template.swift` read a template the
+// same way, so the three runtimes fill and refuse alike.
 //
 // A template is read left to right. `{` opens a placeholder that the next
 // `}` closes, unless another `{` comes first: then the first `{` never

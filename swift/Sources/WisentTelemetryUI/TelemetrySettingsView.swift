@@ -17,13 +17,17 @@ public final class TelemetrySettings: ObservableObject {
     @Published public private(set) var waiting: String?
     @Published public private(set) var outcome: String?
     @Published public private(set) var failure: String?
+    @Published public private(set) var flushing = false
 
     public init(telemetry: WisentTelemetry?) {
         self.telemetry = telemetry
         refresh()
     }
 
-    public var level: String { status["level"] as? String ?? "unanswered" }
+    public var level: String {
+        if let value = status["level"] as? String { return value }
+        return "unanswered"
+    }
 
     public func refresh() {
         guard let telemetry else {
@@ -47,7 +51,8 @@ public final class TelemetrySettings: ObservableObject {
     public func show() {
         failure = nil
         do {
-            let events = try telemetry.map { try $0.queued() } ?? []
+            // Without telemetry nothing is queued.
+            let events = try [telemetry].compactMap { $0 }.flatMap { try $0.queued() }
             let data = try JSONSerialization.data(withJSONObject: events, options: [.prettyPrinted, .sortedKeys])
             waiting = String(decoding: data, as: UTF8.self)
         } catch {
@@ -56,9 +61,15 @@ public final class TelemetrySettings: ObservableObject {
     }
 
     public func flush() async {
-        guard let telemetry else { return }
+        guard let telemetry, !flushing else { return }
+        flushing = true
+        defer { flushing = false }
         let delivered = await telemetry.flush()
-        outcome = delivered.skipped.map { "Nothing sent: \($0)." } ?? "Sent \(delivered.sent) event(s)."
+        if let skipped = delivered.skipped {
+            outcome = "Nothing sent: \(skipped)."
+        } else {
+            outcome = "Sent \(delivered.sent) event(s)."
+        }
         failure = delivered.stopped
         refresh()
     }
@@ -104,18 +115,25 @@ public struct TelemetrySettingsView: View {
                     #endif
                 }
                 Section("This installation") {
-                    LabeledContent("Waiting to be sent", value: "\(settings.status["queued"] as? Int ?? 0)")
-                    LabeledContent("Sent to", value: settings.status["collector"] as? String
-                        ?? ((settings.status["collector_source"] as? [String: Any])?["refused"] as? String ?? "no address"))
+                    let queuedCount: Int = { if let n = settings.status["queued"] as? Int { return n }; return 0 }()
+                    let collectorLabel: String = {
+                        if let c = settings.status["collector"] as? String { return c }
+                        if let src = settings.status["collector_source"] as? [String: Any], let refused = src["refused"] as? String { return refused }
+                        return "no address"
+                    }()
+                    LabeledContent("Waiting to be sent", value: "\(queuedCount)")
+                    LabeledContent("Sent to", value: collectorLabel)
                     if let delivery = settings.status["last_delivery"] as? [String: Any] {
-                        LabeledContent("Last sent", value: delivery["at"] as? String ?? "never")
+                        let lastSent: String = { if let at = delivery["at"] as? String { return at }; return "never" }()
+                        LabeledContent("Last sent", value: lastSent)
                     }
                     if (settings.status["do_not_track"] as? Bool) == true {
                         Text("DO_NOT_TRACK is set, so nothing is sent whatever is chosen above.").font(.callout)
                     }
                     HStack {
                         Button("Show what waits") { settings.show() }
-                        Button("Send now") { Task { await settings.flush() } }
+                        Button(settings.flushing ? "Sending…" : "Send now") { Task { await settings.flush() } }
+                            .disabled(settings.flushing)
                     }
                     if let outcome = settings.outcome { Text(outcome).font(.callout) }
                     if let failure = settings.failure {

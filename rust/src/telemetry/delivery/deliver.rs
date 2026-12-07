@@ -11,26 +11,23 @@ use crate::Failure;
 /// What the collector answered to one event, its body read inside the wait.
 struct Answered {
     status: u16,
-    /// The answer carried an HTTP error status (ureq's `Error::Status`).
+    /// The answer carried a non-2xx HTTP status.
     refused: bool,
-    body: std::io::Result<String>,
+    body: Result<String, klient::Error>,
 }
 
 /// Send one event and read the whole answer: the work one wait stands on.
-fn post(agent: &wolanie2::Agent, collector: &str, event: &str) -> Result<Answered, wolanie2::Transport> {
-    let (response, refused) = match agent
+fn post(client: &klient::blocking::Client, collector: &str, event: &str) -> Result<Answered, klient::Error> {
+    let response = client
         .post(collector)
-        .set("Content-Type", "application/json")
-        .send_string(event)
-    {
-        Ok(response) => (response, false),
-        Err(wolanie2::Error::Status(_, response)) => (response, true),
-        Err(wolanie2::Error::Transport(transport)) => return Err(transport),
-    };
+        .header("Content-Type", "application/json")
+        .body(event.to_owned())
+        .send()?;
+    let status = response.status();
     Ok(Answered {
-        status: response.status(),
-        refused,
-        body: response.into_string(),
+        status: status.as_u16(),
+        refused: !status.is_success(),
+        body: response.text(),
     })
 }
 
@@ -106,7 +103,7 @@ pub(super) fn flush(telemetry: &Telemetry) -> Result<Delivered, Failure> {
     // or once it is past the time its earlier sends took, and measured. It
     // ends on evidence: the collector answers, refuses or closes, or this
     // process is ended; no time is guessed for it.
-    let agent = wolanie2::AgentBuilder::new().build();
+    let agent = klient::blocking::Client::new();
     let product = telemetry.product().id;
     let app = telemetry.product().app_id;
     let mut sent: usize = Default::default();

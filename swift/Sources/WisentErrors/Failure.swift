@@ -7,7 +7,7 @@
 //
 // This runtime exists because two native clients held their own copies:
 // oko-desktop and wisent-ios. It is hand-written around the generated `Codes.swift`
-// and produces byte-identical JSON to the Rust, Python and JavaScript runtimes,
+// and produces byte-identical JSON to the Rust and JavaScript runtimes,
 // in the schema's key order.
 
 import Foundation

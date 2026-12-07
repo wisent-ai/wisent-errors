@@ -68,8 +68,7 @@ A JavaScript product declares the same objects and `@wisent/errors` gives it
 declares `Warning(id:hazard:effect:consequence:safeguard:confirm:test:)` in
 `Operation(..., warnings:)` and gets `sentence`, `safeguarding`,
 `confirmation`, `unconfirmed`, `anchor`, `warningsJSON(page:)` and
-`warningsMarkdown()`; a Python product declares `Warning` in
-`Operation(warnings=...)`, held to the same rules by `Operation.problems()`.
+`warningsMarkdown()`.
 
 `ci/warning-standard.mjs` holds a product to it:
 

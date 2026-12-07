@@ -20,7 +20,7 @@ use wisent_errors::{cli_output, telemetry, Cause, Code, Failure, Operation, Warn
 pub const EXIT_FAILURE: i32 = 1;
 
 /// The page every warning of the command links to.
-pub const WARNINGS_PAGE: &str = "https://github.com/wisent-ai/wisent-errors/blob/main/docs/command-line.md";
+pub const WARNINGS_PAGE: &str = concat!(origin!("github.com"), "/wisent-ai/wisent-errors/blob/main/docs/command-line.md");
 
 /// Every functionality the command runs, whose causes a refusal names, in
 /// the order `errors list` prints them.

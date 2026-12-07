@@ -1,6 +1,6 @@
 // A functionality's warnings, for Swift products: the same declaration the
-// Rust crate's `warning` module, `@wisent/errors`' warning.mjs and the Python
-// `Warning` hold, with the same rules, the same sentences
+// Rust crate's `warning` module and `@wisent/errors`' warning.mjs hold,
+// with the same rules, the same sentences
 // (catalogue/declaration.json) and the same JSON.
 //
 // A warning is what a functionality does when it goes right and its caller

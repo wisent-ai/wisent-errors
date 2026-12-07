@@ -10,7 +10,7 @@ import Foundation
 extension WisentTelemetry {
     /// The public address Wisent's support takes reports on. Every app files
     /// here unless `WISENT_SUPPORT_URL` names another support service.
-    public static let publicSupport = URL(string: "https://support.wisent.com/v1/public/reports")!
+    public static let publicSupport = URL(string: DeclaredOrigins.origin("support.wisent.com") + "/v1/public/reports")!
 
     /// The support address and what named it: `WISENT_SUPPORT_URL`, or
     /// `wisent-errors` for Wisent's public support.
