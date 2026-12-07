@@ -10,6 +10,10 @@
 //! three failures; reporting only the outermost is how a day goes into finding
 //! what the innermost already said.
 
+// `origin!`, which build.rs writes from origins.json: every provider address
+// this crate reaches is declared there, first so every module below has it.
+include!(concat!(env!("OUT_DIR"), "/origins.rs"));
+
 use std::collections::BTreeMap;
 
 mod codes;
@@ -32,6 +36,9 @@ pub mod telemetry;
 
 #[cfg(feature = "diagnosis")]
 pub mod diagnosis;
+
+#[cfg(feature = "testing")]
+pub mod testing;
 
 pub use codes::{Code, GenericSentence, Severity, FAILURE_POINT_PATTERN, GENERIC_SENTENCES};
 pub use fault::{Fallible, Fault, Within};

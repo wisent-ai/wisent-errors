@@ -21,11 +21,10 @@ import { existsSync, readFileSync, writeFileSync, mkdirSync, unlinkSync } from '
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { rust } from './languages/rust.mjs';
-import { python } from './languages/python.mjs';
 import { javascript } from './languages/javascript.mjs';
 import { swift } from './languages/swift.mjs';
-import { declarationJs, declarationPython, declarationRust, declarationSwift } from './declaration.mjs';
-import { byArea, failuresJs, failuresPython, failuresRust, failuresRustModule, failuresSwift, failuresSwiftNamespace, rustModule, swiftFile } from './failures.mjs';
+import { declarationJs, declarationRust, declarationSwift } from './declaration.mjs';
+import { byArea, failuresJs, failuresRust, failuresRustModule, failuresSwift, failuresSwiftNamespace, rustModule, swiftFile } from './failures.mjs';
 import { pages } from './pages.mjs';
 import { PARTS, operationsFor, readParts } from './parts.mjs';
 import { Words } from '../ci/support/arguments.mjs';
@@ -75,9 +74,6 @@ const targets = [
     const path = rustFailures(`${rustModule(area.area)}.rs`);
     return { path, body: failuresRust(area, banner) };
   }),
-  { path: at('python', 'wisent_errors', 'codes.py'), body: python(context) },
-  { path: at('python', 'wisent_errors', 'declaration.py'), body: declarationPython(context) },
-  { path: at('python', 'wisent_errors', 'failures.py'), body: failuresPython(own('python')) },
   { path: at('js', 'catalogue', 'codes.mjs'), body: javascript(context) },
   { path: at('js', 'catalogue', 'declaration.mjs'), body: declarationJs(context) },
   { path: at('js', 'catalogue', 'failures.mjs'), body: failuresJs(own('js')) },

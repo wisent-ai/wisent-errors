@@ -1,25 +1,28 @@
-//! `wisent-errors --product <file> support report` and `support status`:
-//! a report filed with the real support service, its key kept in the
-//! product's telemetry directory, and support's reply read back.
+//! The library command line's `support report` and `support status`, run
+//! with `--product <file>`: a report filed with the real support service,
+//! its key kept in the product's telemetry directory, and support's reply
+//! read back.
 //!
 //!   kompilator test --package-dir rust --features cli-output,telemetry,diagnosis --test telemetry support::
 //!
 //! - Rule 4: both commands run as the crate's command line, a process
-//!   (`Case::run` / `Case::bare` in main.rs start
-//!   `crate::own_bin!(wisent-errors)` with `Command`), against the real
-//!   support service named by
-//!   `WISENT_SUPPORT_TEST_URL` (its `/v1/public/reports`) and given to the
-//!   command as its own `WISENT_SUPPORT_URL`. Every step of the product's
-//!   side of the flow (filing, keeping the key, reading the reply) goes
-//!   through the binary. The two requests this file makes itself
+//!   (`Case::run` / `Case::bare` in main.rs start the repository's binary
+//!   through `crate::own_bin!` with `Command`), against the real support
+//!   service named by the library's `SUPPORT_TEST_URL` variable (its
+//!   `/v1/public/reports`) and given to the command as the library's own
+//!   `SUPPORT_URL`; every variable name, functionality id and the library's
+//!   prefix come from the names module (`crate::library_prefix!`,
+//!   `crate::names::{LIBRARY_ID, TELEMETRY_ID}`). Every step of the
+//!   product's side of the flow (filing, keeping the key, reading the reply)
+//!   goes through the binary. The two requests this file makes itself
 //!   (`wolanie2::get` of the agent's ticket list, `wolanie2::post` of a reply) are
 //!   not the product's steps done around it: they are the support agent's,
 //!   the person on the other side of the real flow, whose reply `support
 //!   status` exists to read back. No product command sends them; a
-//!   support agent does, with `WISENT_SUPPORT_TEST_AGENT_TOKEN`, the token
-//!   the service holds under its own grant (`SUPPORT_AGENT_TOKEN`, whose
-//!   role carries the `reply` capability), read from the environment and
-//!   sent in a header, never on a command line. A case that needs the
+//!   support agent does, with the library's `SUPPORT_TEST_AGENT_TOKEN`, the
+//!   token the service holds under its own grant (`SUPPORT_AGENT_TOKEN`,
+//!   whose role carries the `reply` capability), read from the environment
+//!   and sent in a header, never on a command line. A case that needs the
 //!   service, the token or the collector's origin and is not given it fails
 //!   with `blocked:` naming the variable; what is refused before anything
 //!   is sent needs none of them. The cases are split by the real component
@@ -35,41 +38,55 @@
 //!   installation's id and its failure, which is the state on the far side
 //!   of the flow; it is never the only evidence of a step.
 //! - Rule 9: every refusal and exit status of the cases that need no
-//!   service was read from live runs of `wisent-errors` built from this
-//!   tree (2026-11-21 18:43, features cli-output, telemetry and diagnosis),
-//!   probed by hand with `env -i`, HOME and TMPDIR under target/probe
-//!   (`support report` without a description, a plain-http support address,
-//!   `support status now`), and that build's run of them passed. The cases
-//!   gated on the real service were run live on 2026-11-22 against this
-//!   host's support service (its address and agent token read from the
-//!   vault item that holds them): support's 400 for a malformed email said exactly the sentence
-//!   asserted below. Filing itself was refused by that deployment with
-//!   "support refused HTTP 400: the request carries no x-forwarded-for
-//!   header, which this deployment reads the reporter's address from": it
-//!   is started to sit behind a front that is not there, a defect of the
-//!   deployment, not of this test, so the filed report and the agent's
-//!   reply fail there until the service is started as its catalog record
-//!   declares. What the transport says in its own words is read only as
-//!   part.
+//!   service was read from live runs of the library's command line built
+//!   from this tree (2026-11-21 18:43, features cli-output, telemetry and
+//!   diagnosis), probed by hand with `env -i`, HOME and TMPDIR under
+//!   target/probe (`support report` without a description, a plain-http
+//!   support address, `support status now`), and that build's run of them
+//!   passed. The cases gated on the real service were run live on 2026-11-22
+//!   against this host's support service (its address and agent token read
+//!   from the vault item that holds them): support's 400 for a malformed
+//!   email said exactly the sentence asserted below. Filing itself was
+//!   refused by that deployment with "support refused HTTP 400: the request
+//!   carries no x-forwarded-for header, which this deployment reads the
+//!   reporter's address from": it is started to sit behind a front that is
+//!   not there, a defect of the deployment, not of this test, so the filed
+//!   report and the agent's reply fail there until the service is started as
+//!   its catalog record declares. What the transport says in its own words
+//!   is read only as part.
 
 use std::os::unix::fs::PermissionsExt;
 
+mod status;
+
 use dane::{json, Value};
 
+use crate::names::{LIBRARY_ID, TELEMETRY_ID};
 use crate::{between, cause, discard_address, elsewhere, refusal, Case, FAILURE, PRODUCT, RETRY, USAGE};
 
+/// The library's variable naming the support service a report is filed at.
+const SUPPORT_URL: &str = concat!(crate::library_prefix!(), "SUPPORT_URL");
+/// The library's test variables naming a real support service and its agent's token.
+const SUPPORT_TEST_URL: &str = concat!(crate::library_prefix!(), "SUPPORT_TEST_URL");
+const SUPPORT_TEST_AGENT_TOKEN: &str = concat!(crate::library_prefix!(), "SUPPORT_TEST_AGENT_TOKEN");
+
+/// The functionality `step` of the library's support, as its refusals name it.
+fn support_step(step: &str) -> String {
+    format!("{TELEMETRY_ID}.support.{step}")
+}
+
 fn support() -> String {
-    match std::env::var("WISENT_SUPPORT_TEST_URL") {
+    match std::env::var(SUPPORT_TEST_URL) {
         Ok(address) => address,
-        Err(error) => panic!("blocked: WISENT_SUPPORT_TEST_URL names no support service ({error}); set it to a support service's /v1/public/reports: these cases run against a real one"),
+        Err(error) => panic!("blocked: {SUPPORT_TEST_URL} names no support service ({error}); set it to a support service's /v1/public/reports: these cases run against a real one"),
     }
 }
 
 fn token() -> String {
-    match std::env::var("WISENT_SUPPORT_TEST_AGENT_TOKEN") {
+    match std::env::var(SUPPORT_TEST_AGENT_TOKEN) {
         Ok(token) => token,
         Err(error) => panic!(
-            "blocked: WISENT_SUPPORT_TEST_AGENT_TOKEN is not set ({error}); set it to that service's support-agent token (its SUPPORT_AGENT_TOKEN, which carries the reply capability; the service token is refused a reply)"
+            "blocked: {SUPPORT_TEST_AGENT_TOKEN} is not set ({error}); set it to that service's support-agent token (its SUPPORT_AGENT_TOKEN, which carries the reply capability; the service token is refused a reply)"
         ),
     }
 }
@@ -104,7 +121,7 @@ fn support_report_refuses_what_it_cannot_file_before_anything_is_kept() {
         case.run(words).refused(USAGE, &refusal(
             "filing a support report: the report has no description; observed: the description is empty",
             &format!("say what you were doing and what happened: in an app's Report a Problem window, or with `{PRODUCT} support report --description \"…\"`"),
-            "wisent-errors.support.report", "support-description-empty", "telemetry",
+            &support_step("report"), "support-description-empty", "telemetry",
         ));
     }
     case.run(&["support", "report", "--description"]).refused(USAGE, &refusal(
@@ -112,21 +129,21 @@ fn support_report_refuses_what_it_cannot_file_before_anything_is_kept() {
             .replace("PRODUCT_FILE", &case.product.display().to_string())
             .as_str(),
         "give its value right after it, as in `--description <text>`",
-        "wisent_errors.command.arguments", "option-value-missing", "command",
+        &format!("{LIBRARY_ID}.command.arguments"), "option-value-missing", "command",
     ));
     assert!(!case.state.exists(), "nothing is kept for a report refused by its words");
 
     let address = "http://support.example.invalid/v1/public/reports";
-    case.set("WISENT_SUPPORT_URL", address);
+    case.set(SUPPORT_URL, address);
     case.run(&["support", "report", "--description", "something failed"]).refused(FAILURE, &refusal(
-        &format!("reading the support address from WISENT_SUPPORT_URL: a support address must be https://, or http:// on a loopback host; observed: WISENT_SUPPORT_URL holds {address}"),
-        "set WISENT_SUPPORT_URL to the https:// address of a support service's /v1/public/reports, or unset it",
-        "wisent-errors.support.exchange", "support-address-invalid", "telemetry",
+        &format!("reading the support address from {SUPPORT_URL}: a support address must be https://, or http:// on a loopback host; observed: {SUPPORT_URL} holds {address}"),
+        &format!("set {SUPPORT_URL} to the https:// address of a support service's /v1/public/reports, or unset it"),
+        &support_step("exchange"), "support-address-invalid", "telemetry",
     ));
     assert!(!case.state.exists(), "nothing is kept for a report to a refused address");
 
     let nothing = format!("{}/v1/public/reports", discard_address());
-    case.set("WISENT_SUPPORT_URL", nothing.as_str());
+    case.set(SUPPORT_URL, nothing.as_str());
     let ran = case.run(&["support", "report", "--description", "something failed"]);
     let why = refused_around(
         &ran,
@@ -135,7 +152,7 @@ fn support_report_refuses_what_it_cannot_file_before_anything_is_kept() {
         "; observed: nothing was filed",
         &[
             format!("fix: send the report again once the network or support is back, from an app's Report a Problem window or with `{PRODUCT} support report`"),
-            cause("wisent-errors.support.exchange", "support-unreachable", "telemetry"),
+            cause(&support_step("exchange"), "support-unreachable", "telemetry"),
         ],
     );
     assert!(why.contains("Connection refused"), "the transport's own words: {why}");
@@ -147,14 +164,14 @@ fn support_report_refuses_what_it_cannot_file_before_anything_is_kept() {
 fn support_report_files_with_the_real_support_and_keeps_its_key() {
     let mut case = Case::new("support-report");
     let address = support();
-    case.set("WISENT_SUPPORT_URL", address.as_str());
+    case.set(SUPPORT_URL, address.as_str());
 
     let mut words = vec!["support", "report", "--description", "something failed", "--email", "not an address"];
     words.extend(SUBJECT);
     case.run(&words).refused(FAILURE, &refusal(
         &format!("filing a support report at {address}: support refused HTTP 400: email \"not an address\" is not an email address; observed: nothing was filed"),
         &format!("the answer is support's own reason: correct what it names and send the report again, from an app's Report a Problem window or with `{PRODUCT} support report`"),
-        "wisent-errors.support.exchange", "support-refused", "telemetry",
+        &support_step("exchange"), "support-refused", "telemetry",
     ));
     assert!(!case.holds("support"), "nothing is kept for a refused report");
 
@@ -179,7 +196,7 @@ fn support_report_files_with_the_real_support_and_keeps_its_key() {
 fn support_report_names_an_address_that_is_not_support() {
     let mut case = Case::new("support-elsewhere");
     let address = elsewhere("/robots.txt");
-    case.set("WISENT_SUPPORT_URL", address.as_str());
+    case.set(SUPPORT_URL, address.as_str());
     let ran = case.run(&["support", "report", "--description", "something failed"]);
     let said = ran.said();
     assert_eq!((ran.status, said.len(), ran.stdout.as_str()), (RETRY, 3, ""), "{said:?}");
@@ -192,101 +209,10 @@ fn support_report_names_an_address_that_is_not_support() {
         &said[1..],
         [
             format!("fix: check that {address} is a support service's /v1/public/reports"),
-            cause("wisent-errors.support.exchange", "support-answer-unreadable", "telemetry"),
+            cause(&support_step("exchange"), "support-answer-unreadable", "telemetry"),
         ]
     );
     assert!(!case.holds("support"), "nothing is kept for a report that was not filed");
-}
-
-/// `support status` with nothing filed and with an operand it does not
-/// take; then, once a report is filed and a support agent replied, the
-/// reply read back, every kept key left as it was.
-fn support_status_reads_back_what_support_answered() {
-    let mut case = Case::new("support-status");
-    let address = support();
-    case.set("WISENT_SUPPORT_URL", address.as_str());
-
-    assert_eq!(case.run(&["support", "status"]).succeeded(), json!([]));
-    case.run(&["support", "status", "now"]).refused(USAGE, &refusal(
-        "reading the operands of `wisent-errors support status`: the command takes no operand, and \"now\" is more than it reads; observed: its operands were [\"now\"]",
-        "drop \"now\", or quote an operand that holds spaces as one word, as in `wisent-errors --product <file> support status`",
-        "wisent_errors.command.arguments", "operand-extra", "command",
-    ));
-    assert!(!case.state.exists(), "status keeps nothing of its own");
-
-    case.run(&["telemetry", "level", "errors"]).succeeded();
-    case.run(&["telemetry", "failure", "example-product.pairs.import", "not_found", "--cause-id", "pairs-unreadable"]).succeeded();
-    let mut words = vec!["support", "report", "--description", "example-product pairs import stops on a file that opens fine", "--with-failure"];
-    words.extend(SUBJECT);
-    let id = case.run(&words).succeeded()["id"].as_str().expect("support's id of the report").to_owned();
-    let kept = case.read(&format!("support/{id}.json"));
-
-    // The support agent's side: the ticket carries the installation's report.
-    let listed = wolanie2::get(&agent("/v1/support/tickets"))
-        .set("x-support-token", &token())
-        .call()
-        .expect("the agent lists tickets")
-        .into_string()
-        .expect("the answer");
-    let tickets: Value = dane::from_str(&listed).expect("the tickets are JSON");
-    let ticket = tickets
-        .as_array()
-        .expect("a list")
-        .iter()
-        .find(|ticket| ticket["public_id"] == id.as_str())
-        .expect("the report is a ticket")
-        .clone();
-    let report = &ticket["metadata"]["installation_report"];
-    assert_eq!((&report["product"], &report["failure"]["cause_id"]), (&json!(PRODUCT), &json!("pairs-unreadable")));
-    assert_eq!(report["installation"], case.json("installation.json")["id"], "the report names this installation");
-    wolanie2::post(&agent(&format!("/v1/support/tickets/{}/reply", ticket["id"].as_str().expect("the ticket id"))))
-        .set("x-support-token", &token())
-        .set("content-type", "application/json")
-        .send_string(&json!({ "body_text": "Fixed in the next release." }).to_string())
-        .expect("the agent replies");
-
-    let reports = case.run(&["support", "status"]).succeeded();
-    let Some(read) = reports.as_array().expect("a list").iter().find(|read| read["id"] == id.as_str()) else {
-        panic!("the report reads back: {reports}");
-    };
-    assert_eq!(read["status"], "waiting_on_customer");
-    assert_eq!(read.pointer("/replies/0/text"), Some(&json!("Fixed in the next release.")));
-    assert_eq!(case.read(&format!("support/{id}.json")), kept, "status leaves the kept key as it was");
-}
-
-/// `support status` meeting a key file filing a report did not write, then
-/// one the system will not let this user read: each refused naming the
-/// file and what helps for a key (filing the report anew, or letting the
-/// user read the only copy), the file left as it was. The Swift command
-/// line said these sentences live (tests/telemetry/swift/SupportReportTests.swift);
-/// no Rust build was run where this case was written, so its first run is
-/// the first live reading of the Rust side.
-fn support_status_names_a_key_file_it_did_not_write() {
-    let mut case = Case::new("support-key-unreadable");
-    let stray = case.state.join("support").join("stray.json");
-    std::fs::create_dir_all(case.state.join("support")).expect("the support directory");
-    std::fs::write(&stray, "[]").expect("the stray key");
-    let shown = stray.display().to_string();
-    case.run(&["support", "status"]).refused(FAILURE, &refusal(
-        &format!("reading a support report's key from {shown}: the file is not the key filing a report kept: it is not a JSON object; observed: the file holds 2 bytes"),
-        &format!("remove {shown} and file the report again, with `{PRODUCT} support report` or from an app's Report a Problem window, which keeps the new report's key; the replies to the report that file held the key of cannot be read without that key"),
-        "wisent-errors.telemetry.store", "support-key-unreadable", "telemetry",
-    ));
-    assert_eq!(case.read("support/stray.json"), "[]", "the damaged key is left as it was");
-
-    // The same key, readable to no one:
-    // https://pubs.opengroup.org/onlinepubs/9799919799/utilities/chmod.html
-    std::fs::set_permissions(&stray, std::fs::Permissions::from_mode(0o000)).expect("its permissions can be withdrawn");
-    let denied = std::fs::read(&stray).expect_err("the key is refused to this user").to_string();
-    let ran = case.run(&["support", "status"]);
-    // Owner read and write, given back so the case can be removed.
-    std::fs::set_permissions(&stray, std::fs::Permissions::from_mode(0o600)).expect("its permissions can be given back");
-    ran.refused(FAILURE, &refusal(
-        &format!("reading a support report's key from {shown}: the operating system refused the read, so the key it keeps for the report was never looked at; observed: {shown} is a file of 2 bytes; the operating system answered {denied}"),
-        &format!("let the user running {PRODUCT} read it (chmod u+r {shown}): it holds the only copy of the report's key, which reads its replies; nothing in {PRODUCT} writes it again, so if it cannot be read, remove {shown} and file the report again with `{PRODUCT} support report` or from an app's Report a Problem window"),
-        "wisent-errors.telemetry.store", "support-key-read-refused", "telemetry",
-    ));
-    assert_eq!(case.read("support/stray.json"), "[]", "the unread key is left as it was");
 }
 
 #[test]
@@ -298,6 +224,6 @@ fn telemetry_support_report_files_a_report_or_refuses_it_by_its_cause() {
 
 #[test]
 fn telemetry_support_status_reads_each_report_back_or_names_its_key() {
-    support_status_reads_back_what_support_answered();
-    support_status_names_a_key_file_it_did_not_write();
+    status::support_status_reads_back_what_support_answered();
+    status::support_status_names_a_key_file_it_did_not_write();
 }

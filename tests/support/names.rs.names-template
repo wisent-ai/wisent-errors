@@ -286,3 +286,28 @@ macro_rules! own_bin {
         env!("CARGO_BIN_EXE_wisent-errors")
     };
 }
+
+// This repository's own names, which the catalog does not name (it names no
+// product for this library): its library crate, the ids its functionalities
+// start with, its program and the environment variables its library reads.
+// A test reaches each only from here, so a rename edits this one place.
+
+/// The library crate this repository ships, whose API its tests drive.
+pub use wisent_errors as library;
+/// The id the library's own functionalities start with (`<id>.<area>.<step>`).
+pub const LIBRARY_ID: &str = "wisent_errors";
+/// The id the library's telemetry and support functionalities start with.
+pub const TELEMETRY_ID: &str = "wisent-errors";
+/// The library's own program, as its usage lines name it.
+pub const LIBRARY_PROGRAM: &str = "wisent-errors";
+/// The prefix of the environment variables the library reads.
+pub const LIBRARY_PREFIX: &str = crate::library_prefix!();
+
+/// [`LIBRARY_PREFIX`] as a literal, for `concat!`: the library's variable
+/// `SUPPORT_URL` is `concat!(crate::library_prefix!(), "SUPPORT_URL")`.
+#[macro_export]
+macro_rules! library_prefix {
+    () => {
+        "WISENT_"
+    };
+}

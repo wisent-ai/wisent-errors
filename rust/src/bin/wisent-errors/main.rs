@@ -14,6 +14,10 @@
 //! lines every command of this package prints, the cause a declared one of
 //! catalogue/failures/, and the process exits with the status it declares.
 
+// `origin!`, which build.rs writes from origins.json: every provider address
+// this crate reaches is declared there, first so every module below has it.
+include!(concat!(env!("OUT_DIR"), "/origins.rs"));
+
 mod arguments;
 #[path = "actions/check.rs"]
 mod check;

@@ -1,15 +1,4 @@
 {
   "schema_version": 1,
-  "numbers": [
-    {
-      "path": "python/wisent_errors/codes.py",
-      "match": "RETRY_EXIT: int = 69",
-      "source": "https://man.freebsd.org/cgi/man.cgi?query=sysexits: EX_UNAVAILABLE is 69"
-    },
-    {
-      "path": "python/wisent_errors/codes.py",
-      "match": "USAGE_EXIT: int = 2",
-      "source": "https://docs.rs/clap/latest/clap/error/struct.Error.html#method.exit: clap exits 2 on a command line it does not take, and click (https://click.palletsprojects.com/en/stable/exceptions/#click.UsageError) the same"
-    }
-  ]
+  "numbers": []
 }

@@ -8,7 +8,7 @@ Every way the envelope functionalities of this package fail, as their refusals s
 
 build one failure envelope strictly, refusing a point, a service, a code or a detail that would make it read like a report while it says nothing
 
-Started through: `Rust: Failure::new`, `JavaScript: failure, raise`, `Python: failure, raise_failure`, `Swift: Failure(failurePoint:code:service:)`. Uses: none.
+Started through: `Rust: Failure::new`, `JavaScript: failure, raise`, `Swift: Failure(failurePoint:code:service:)`. Uses: none.
 
 <a id="wisent_errors-envelope-build-failure-point-absent"></a>
 
@@ -19,7 +19,7 @@ Started through: `Rust: Failure::new`, `JavaScript: failure, raise`, `Python: fa
 - **Observed state shown:** failure_point {quoted_point}, nothing once the whitespace around it is trimmed
 - **Fix:** pass the dotted lowercase path of the step that failed, as in 'stado.fleet.enroll'; on an error path build it with {fallback}, which records the gap in context instead of refusing
 - **Class:** `usage`, exit 2
-- **Test:** Rust `tests/envelope/build.rs::envelope_build_refuses_what_it_cannot_do_and_does_the_rest`, JavaScript `tests/envelope/build.mjs::envelope_build_refuses_what_it_cannot_do_and_does_the_rest`, Python `tests/envelope/build.py::test_an_empty_point_is_refused`, Swift `tests/envelope/EnvelopeBuildTests.swift::test_envelope_build_prints_the_envelope_or_refuses_naming_what_breaks_it`
+- **Test:** Rust `tests/envelope/build.rs::envelope_build_refuses_what_it_cannot_do_and_does_the_rest`, JavaScript `tests/envelope/build.mjs::envelope_build_refuses_what_it_cannot_do_and_does_the_rest`, Swift `tests/envelope/EnvelopeBuildTests.swift::test_envelope_build_prints_the_envelope_or_refuses_naming_what_breaks_it`
 
 <a id="wisent_errors-envelope-build-failure-point-segment-empty"></a>
 
@@ -30,7 +30,7 @@ Started through: `Rust: Failure::new`, `JavaScript: failure, raise`, `Python: fa
 - **Observed state shown:** segments {segments}
 - **Fix:** drop the extra dot, so every segment between dots holds a name, as {suggestion}; on an error path build it with {fallback}
 - **Class:** `usage`, exit 2
-- **Test:** Rust `tests/envelope/build.rs::envelope_build_refuses_what_it_cannot_do_and_does_the_rest`, JavaScript `tests/envelope/build.mjs::envelope_build_refuses_what_it_cannot_do_and_does_the_rest`, Python `tests/envelope/build.py::test_an_empty_segment_is_refused`, Swift `tests/envelope/EnvelopeBuildTests.swift::test_envelope_build_prints_the_envelope_or_refuses_naming_what_breaks_it`
+- **Test:** Rust `tests/envelope/build.rs::envelope_build_refuses_what_it_cannot_do_and_does_the_rest`, JavaScript `tests/envelope/build.mjs::envelope_build_refuses_what_it_cannot_do_and_does_the_rest`, Swift `tests/envelope/EnvelopeBuildTests.swift::test_envelope_build_prints_the_envelope_or_refuses_naming_what_breaks_it`
 
 <a id="wisent_errors-envelope-build-failure-point-segment-start"></a>
 
@@ -41,7 +41,7 @@ Started through: `Rust: Failure::new`, `JavaScript: failure, raise`, `Python: fa
 - **Observed state shown:** segments {segments}
 - **Fix:** start the segment with a lowercase letter, as {suggestion}; on an error path build it with {fallback}
 - **Class:** `usage`, exit 2
-- **Test:** Rust `tests/envelope/build.rs::envelope_build_refuses_what_it_cannot_do_and_does_the_rest`, JavaScript `tests/envelope/build.mjs::envelope_build_refuses_what_it_cannot_do_and_does_the_rest`, Python `tests/envelope/build.py::test_a_segment_starting_with_no_letter_is_refused`, Swift `tests/envelope/EnvelopeBuildTests.swift::test_envelope_build_prints_the_envelope_or_refuses_naming_what_breaks_it`
+- **Test:** Rust `tests/envelope/build.rs::envelope_build_refuses_what_it_cannot_do_and_does_the_rest`, JavaScript `tests/envelope/build.mjs::envelope_build_refuses_what_it_cannot_do_and_does_the_rest`, Swift `tests/envelope/EnvelopeBuildTests.swift::test_envelope_build_prints_the_envelope_or_refuses_naming_what_breaks_it`
 
 <a id="wisent_errors-envelope-build-failure-point-character"></a>
 
@@ -52,7 +52,7 @@ Started through: `Rust: Failure::new`, `JavaScript: failure, raise`, `Python: fa
 - **Observed state shown:** segments {segments}
 - **Fix:** write the point in lowercase letters, digits and single '-' or '_', as {suggestion}; on an error path build it with {fallback}
 - **Class:** `usage`, exit 2
-- **Test:** Rust `tests/envelope/build.rs::envelope_build_refuses_what_it_cannot_do_and_does_the_rest`, JavaScript `tests/envelope/build.mjs::envelope_build_refuses_what_it_cannot_do_and_does_the_rest`, Python `tests/envelope/build.py::test_a_character_outside_the_grammar_is_refused`, Swift `tests/envelope/EnvelopeBuildTests.swift::test_envelope_build_prints_the_envelope_or_refuses_naming_what_breaks_it`
+- **Test:** Rust `tests/envelope/build.rs::envelope_build_refuses_what_it_cannot_do_and_does_the_rest`, JavaScript `tests/envelope/build.mjs::envelope_build_refuses_what_it_cannot_do_and_does_the_rest`, Swift `tests/envelope/EnvelopeBuildTests.swift::test_envelope_build_prints_the_envelope_or_refuses_naming_what_breaks_it`
 
 <a id="wisent_errors-envelope-build-failure-point-separator"></a>
 
@@ -63,7 +63,7 @@ Started through: `Rust: Failure::new`, `JavaScript: failure, raise`, `Python: fa
 - **Observed state shown:** segments {segments}
 - **Fix:** keep one '-' or '_' between two words of a segment, as {suggestion}; on an error path build it with {fallback}
 - **Class:** `usage`, exit 2
-- **Test:** Rust `tests/envelope/build.rs::envelope_build_refuses_what_it_cannot_do_and_does_the_rest`, JavaScript `tests/envelope/build.mjs::envelope_build_refuses_what_it_cannot_do_and_does_the_rest`, Python `tests/envelope/build.py::test_a_dangling_separator_is_refused`, Swift `tests/envelope/EnvelopeBuildTests.swift::test_envelope_build_prints_the_envelope_or_refuses_naming_what_breaks_it`
+- **Test:** Rust `tests/envelope/build.rs::envelope_build_refuses_what_it_cannot_do_and_does_the_rest`, JavaScript `tests/envelope/build.mjs::envelope_build_refuses_what_it_cannot_do_and_does_the_rest`, Swift `tests/envelope/EnvelopeBuildTests.swift::test_envelope_build_prints_the_envelope_or_refuses_naming_what_breaks_it`
 
 <a id="wisent_errors-envelope-build-service-absent"></a>
 
@@ -74,7 +74,7 @@ Started through: `Rust: Failure::new`, `JavaScript: failure, raise`, `Python: fa
 - **Observed state shown:** service {quoted_service}, nothing once the whitespace around it is trimmed
 - **Fix:** pass the name of the component raising it, as in 'stado'; on an error path build it with {fallback}, which records the gap in context
 - **Class:** `usage`, exit 2
-- **Test:** Rust `tests/envelope/build.rs::envelope_build_refuses_what_it_cannot_do_and_does_the_rest`, JavaScript `tests/envelope/build.mjs::envelope_build_refuses_what_it_cannot_do_and_does_the_rest`, Python `tests/envelope/build.py::test_an_empty_service_is_refused`, Swift `tests/envelope/EnvelopeBuildTests.swift::test_envelope_build_prints_the_envelope_or_refuses_naming_what_breaks_it`
+- **Test:** Rust `tests/envelope/build.rs::envelope_build_refuses_what_it_cannot_do_and_does_the_rest`, JavaScript `tests/envelope/build.mjs::envelope_build_refuses_what_it_cannot_do_and_does_the_rest`, Swift `tests/envelope/EnvelopeBuildTests.swift::test_envelope_build_prints_the_envelope_or_refuses_naming_what_breaks_it`
 
 <a id="wisent_errors-envelope-build-field-not-text"></a>
 
@@ -85,7 +85,7 @@ Started through: `Rust: Failure::new`, `JavaScript: failure, raise`, `Python: fa
 - **Observed state shown:** {field} {shown}
 - **Fix:** pass {field} as a string; an error from the layer below goes in as its message, as in {conversion}
 - **Class:** `usage`, exit 2
-- **Test:** JavaScript `tests/envelope/build.mjs::envelope_build_refuses_what_it_cannot_do_and_does_the_rest`, Python `tests/envelope/build.py::test_a_field_that_is_not_text_is_refused`
+- **Test:** JavaScript `tests/envelope/build.mjs::envelope_build_refuses_what_it_cannot_do_and_does_the_rest`
 
 <a id="wisent_errors-envelope-build-code-off-catalogue"></a>
 
@@ -96,7 +96,7 @@ Started through: `Rust: Failure::new`, `JavaScript: failure, raise`, `Python: fa
 - **Observed state shown:** the catalogue's codes are {codes}
 - **Fix:** pass one of the catalogue's codes; on a wire boundary read it with {coerce}, which keeps an unknown code as the fallback
 - **Class:** `usage`, exit 2
-- **Test:** JavaScript `tests/envelope/build.mjs::envelope_build_refuses_what_it_cannot_do_and_does_the_rest`, Python `tests/envelope/build.py::test_an_off_catalogue_code_is_refused`
+- **Test:** JavaScript `tests/envelope/build.mjs::envelope_build_refuses_what_it_cannot_do_and_does_the_rest`
 
 <a id="wisent_errors-envelope-build-detail-blank"></a>
 
@@ -107,4 +107,4 @@ Started through: `Rust: Failure::new`, `JavaScript: failure, raise`, `Python: fa
 - **Observed state shown:** detail {quoted_detail}
 - **Fix:** pass the reason the layer below gave, or leave detail out, which writes null
 - **Class:** `usage`, exit 2
-- **Test:** JavaScript `tests/envelope/build.mjs::envelope_build_refuses_what_it_cannot_do_and_does_the_rest`, Python `tests/envelope/build.py::test_a_blank_detail_is_refused`
+- **Test:** JavaScript `tests/envelope/build.mjs::envelope_build_refuses_what_it_cannot_do_and_does_the_rest`

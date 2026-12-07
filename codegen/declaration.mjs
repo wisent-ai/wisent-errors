@@ -1,5 +1,5 @@
 // Render the declaration rules (catalogue/declaration.json) and this
-// package's own failures (catalogue/failures/) for each runtime, so the four
+// package's own failures (catalogue/failures/) for each runtime, so the three
 // refuse the same declarations with the same sentences and raise their own
 // failures from one declaration.
 
@@ -22,23 +22,6 @@ export const SENTENCES = Object.freeze(${JSON.stringify(declaration.sentences, n
 export const PROBES = Object.freeze({
 ${probes}
 });
-`;
-}
-
-export function declarationPython({ declaration, banner }) {
-  const probes = PROBED.map((key) => `    ${json(key)}: {"valid": ${json(declaration[key].valid)}, "invalid": ${json(declaration[key].invalid)}},`).join('\n');
-  return `${banner('#', 'catalogue/declaration.json')}
-
-PLACEHOLDER_PATTERN = ${json(declaration.placeholder.pattern)}
-PLACEHOLDER_GRAMMAR = ${json(declaration.placeholder.grammar)}
-RAW_MESSAGE_NAMES = ${json(declaration.raw_message.names).replace('[', '(').replace(/]$/, ')')}
-CAUSE_ID_PATTERN = ${json(declaration.cause_id.pattern)}
-TEST_PATH_PATTERN = ${json(declaration.test_path.pattern)}
-FIELD_MEANINGS = ${JSON.stringify(declaration.fields, null, 4)}
-SENTENCES = ${JSON.stringify(declaration.sentences, null, 4)}
-PROBES = {
-${probes}
-}
 `;
 }
 

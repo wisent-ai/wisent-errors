@@ -17,6 +17,10 @@ mod provenance;
 pub(super) use provenance::{local_now, now, os_version, platform, random_id};
 use provenance::host_name;
 
+#[path = "store/cleaner.rs"]
+mod cleaner;
+pub(super) use cleaner::Cleaner;
+
 /// The directory a product's telemetry lives in: `WISENT_TELEMETRY_HOME`,
 /// else `$XDG_STATE_HOME/<product>/telemetry`, else
 /// `~/.local/state/<product>/telemetry`; `None` when not even `HOME` is set.
@@ -278,42 +282,5 @@ pub(super) fn one_line(answer: &str) -> String {
         Ok(document) => document.to_string(),
         // discarded: an answer that is not JSON is quoted as the text it is, which is what the refusal shows.
         Err(_) => Value::String(answer.to_owned()).to_string(),
-    }
-}
-
-/// What is taken out of every text before it is queued: the user's home
-/// directory, and this machine's host name (with and without its domain).
-pub(super) struct Cleaner {
-    home: Option<String>,
-    hosts: Vec<String>,
-}
-
-impl Cleaner {
-    pub(super) fn of_this_machine() -> Self {
-        let home = std::env::var("HOME")
-            .ok()
-            .map(|home| home.trim_end_matches('/').to_owned())
-            .filter(|home| home.len() > 1);
-        let mut hosts = Vec::new();
-        if let Some(host) = host_name().filter(|host| host != "localhost") {
-            if let Some((short, _)) = host.split_once('.') {
-                if !short.is_empty() {
-                    hosts.push(short.to_owned());
-                }
-            }
-            hosts.insert(0, host);
-        }
-        Self { home, hosts }
-    }
-
-    pub(super) fn clean(&self, text: &str) -> String {
-        let mut cleaned = match &self.home {
-            Some(home) => text.replace(home.as_str(), "~"),
-            None => text.to_owned(),
-        };
-        for host in &self.hosts {
-            cleaned = cleaned.replace(host.as_str(), "<this-host>");
-        }
-        cleaned
     }
 }

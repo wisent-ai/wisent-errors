@@ -29,6 +29,11 @@ import {
 import { checkedEnvelopeFields, pointFlaw } from './declared/refusal.mjs';
 
 const FAILURE_POINT = new RegExp(FAILURE_POINT_PATTERN);
+/**
+ * What the fallback envelope says in a text field the report left out; the
+ * absence itself is recorded under that field's `wisent_errors.` note.
+ */
+const UNSTATED = 'unknown';
 
 export class FailureError extends Error {
   constructor(envelope) {
@@ -97,7 +102,7 @@ export function failureOrFallback(stated) {
 
   let point = optional(fields.failurePoint);
   if (point === null) {
-    point = 'unknown';
+    point = UNSTATED;
     notes['wisent_errors.failure_point'] = 'absent';
   } else if (!FAILURE_POINT.test(point)) {
     notes['wisent_errors.failure_point'] = 'malformed';
@@ -118,7 +123,7 @@ export function failureOrFallback(stated) {
   const envelope = {
     failure_point: point,
     error_code: code,
-    service: service ?? 'unknown',
+    service: service === null ? UNSTATED : service,
     impact: optional(fields.impact),
     severity: severity(code),
     retryable: retryable(code),

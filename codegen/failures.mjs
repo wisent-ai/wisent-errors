@@ -6,8 +6,8 @@
 // area, as lint/commands.json and lint/layers.json, join into it), every cause
 // a named declaration its raising site refers to, so no generated file grows
 // past what a reader holds as the catalogue grows; its banner names every part
-// by its path below catalogue/failures/. JavaScript and Python hold one frozen
-// object per operation and stay one file each.
+// by its path below catalogue/failures/. JavaScript holds one frozen object
+// per operation and stays one file.
 
 import { constant } from './declaration.mjs';
 
@@ -57,18 +57,6 @@ export function byArea(operations, parts) {
 export function failuresJs({ operations, banner }) {
   const body = operations.map((operation) => `export const ${short(operation)} = Object.freeze(${JSON.stringify(operation, null, 2)});`).join('\n\n');
   return `${banner('//', 'catalogue/failures/')}
-
-${body}
-`;
-}
-
-export function failuresPython({ operations, banner }) {
-  const body = operations.map((operation) => `${short(operation)} = Operation.from_dict(json.loads(r"""${JSON.stringify(operation)}"""))`).join('\n\n');
-  return `${banner('#', 'catalogue/failures/')}
-
-import json
-
-from .operation import Operation
 
 ${body}
 `;

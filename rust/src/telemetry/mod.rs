@@ -81,7 +81,7 @@ pub struct Collector {
 /// The public address Wisent's collector answers telemetry on. Every product
 /// sends here unless `WISENT_TELEMETRY_COLLECTOR_URL` names another collector,
 /// such as a self-hosted Echo or a test's.
-pub const PUBLIC_COLLECTOR: &str = "https://telemetry.wisent.com/api/analytics/mobile/collect";
+pub const PUBLIC_COLLECTOR: &str = concat!(origin!("telemetry.wisent.com"), "/api/analytics/mobile/collect");
 
 const CONSENT_POINT: &str = "wisent-errors.telemetry.consent";
 const RUNTIME_COLLECTOR: &str = "WISENT_TELEMETRY_COLLECTOR_URL";
