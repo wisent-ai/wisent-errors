@@ -1,7 +1,7 @@
 # Declaring a functionality and its causes
 
 What an `Operation`'s fields mean, everything one declaration is shown as, the
-rules every runtime holds a declaration to, and how JavaScript, Python and Swift
+rules every runtime holds a declaration to, and how JavaScript and Swift
 declare the same. The [README](../../README.md#every-functionality-declares-how-it-fails)
 shows a declaration.
 
@@ -56,7 +56,7 @@ https, and three that make a refusal say less than it should:
 declared twice, one using a functionality the catalogue does not list, and one
 nothing starts.
 
-JavaScript (`@wisent/errors`), Python (`wisent_errors`) and Swift
+JavaScript (`@wisent/errors`) and Swift
 (`WisentErrors`) declare the same `Operation`s and `Cause`s and hold them to the
 same rules with the same sentences: `fill`, `placeholders`, `unfilled`,
 `templateProblems` / `template_problems`, `causeProblems` / `Cause.problems`,

@@ -135,7 +135,7 @@
           ]
         }
       ],
-      "build_script": null,
+      "build_script": "build.rs",
       "edition": "2021",
       "examples": [],
       "features": {
@@ -152,9 +152,10 @@
           "dep:getrandom",
           "dep:stado-wait",
           "dep:chrono"
-        ]
+        ],
+        "testing": []
       },
-      "id": "wisent-errors 2.6.38",
+      "id": "wisent-errors 2.6.39",
       "lib": {
         "crate": "wisent_errors",
         "crate_types": [
@@ -258,6 +259,18 @@
             "telemetry",
             "diagnosis"
           ]
+        },
+        {
+          "harness": true,
+          "kind": "integration",
+          "name": "testing",
+          "path": "../tests/testing/main.rs",
+          "required_features": [
+            "cli-output",
+            "telemetry",
+            "diagnosis",
+            "testing"
+          ]
         }
       ],
       "units": {
@@ -288,9 +301,9 @@
               "platform": null
             },
             {
-              "alias": "wolanie2",
+              "alias": "klient",
               "kind": "normal",
-              "package": "wisent-agent2 0.1.0",
+              "package": "wisent-client 0.1.0",
               "platform": null
             },
             {
@@ -298,16 +311,98 @@
               "kind": "normal",
               "package": "wisent-time 0.1.0",
               "platform": null
+            },
+            {
+              "alias": "wisent_embed",
+              "kind": "build",
+              "package": "wisent-embed 0.1.0",
+              "platform": null
             }
           ],
           "features": [
             "cli-output",
             "diagnosis",
-            "telemetry"
+            "telemetry",
+            "testing"
           ]
         }
       },
-      "version": "2.6.38"
+      "version": "2.6.39"
+    },
+    {
+      "bins": [],
+      "build_script": null,
+      "edition": "2024",
+      "examples": [],
+      "features": {},
+      "id": "wisent-embed 0.1.0",
+      "lib": {
+        "crate": "wisent_embed",
+        "crate_types": [
+          "lib"
+        ],
+        "edition": "2024",
+        "path": "src/lib.rs",
+        "proc_macro": false
+      },
+      "links": null,
+      "member": false,
+      "metadata": {
+        "description": "A directory built into a binary"
+      },
+      "name": "wisent-embed",
+      "source": {
+        "dir": "embed",
+        "git": "https://github.com/wisent-ai/kodeks"
+      },
+      "tests": [],
+      "units": {
+        "host": {
+          "dependencies": [
+            {
+              "alias": "wisent_embed_macros",
+              "kind": "normal",
+              "package": "wisent-embed-macros 0.1.0",
+              "platform": null
+            }
+          ],
+          "features": []
+        }
+      },
+      "version": "0.1.0"
+    },
+    {
+      "bins": [],
+      "build_script": null,
+      "edition": "2024",
+      "examples": [],
+      "features": {},
+      "id": "wisent-embed-macros 0.1.0",
+      "lib": {
+        "crate": "wisent_embed_macros",
+        "crate_types": [],
+        "edition": "2024",
+        "path": "src/lib.rs",
+        "proc_macro": true
+      },
+      "links": null,
+      "member": false,
+      "metadata": {
+        "description": "The include_dir! macro of wisent-embed"
+      },
+      "name": "wisent-embed-macros",
+      "source": {
+        "dir": "embed/macros",
+        "git": "https://github.com/wisent-ai/kodeks"
+      },
+      "tests": [],
+      "units": {
+        "host": {
+          "dependencies": [],
+          "features": []
+        }
+      },
+      "version": "0.1.0"
     },
     {
       "bins": [],
@@ -467,60 +562,6 @@
         }
       },
       "version": "0.2.4"
-    },
-    {
-      "bins": [],
-      "build_script": null,
-      "edition": "2024",
-      "examples": [],
-      "features": {},
-      "id": "wisent-agent2 0.1.0",
-      "lib": {
-        "crate": "wisent_agent2",
-        "crate_types": [
-          "lib"
-        ],
-        "edition": "2024",
-        "path": "src/lib.rs",
-        "proc_macro": false
-      },
-      "links": null,
-      "member": false,
-      "metadata": {
-        "description": "Wolanie2: a blocking HTTP client over wisent-net"
-      },
-      "name": "wisent-agent2",
-      "source": {
-        "dir": "agent2",
-        "git": "https://github.com/wisent-ai/wisent-formats"
-      },
-      "tests": [],
-      "units": {
-        "target": {
-          "dependencies": [
-            {
-              "alias": "adres",
-              "kind": "normal",
-              "package": "wisent-url 0.1.0",
-              "platform": null
-            },
-            {
-              "alias": "dane",
-              "kind": "normal",
-              "package": "wisent-data 0.1.0",
-              "platform": null
-            },
-            {
-              "alias": "siec",
-              "kind": "normal",
-              "package": "wisent-net 0.1.0",
-              "platform": null
-            }
-          ],
-          "features": []
-        }
-      },
-      "version": "0.1.0"
     },
     {
       "bins": [],

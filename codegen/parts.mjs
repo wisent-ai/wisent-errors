@@ -12,9 +12,10 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import ORIGINS from './origins.json' with { type: 'json' };
 
 export const FAILURES = join(dirname(fileURLToPath(import.meta.url)), '..', 'catalogue', 'failures');
-const DOCS = 'https://github.com/wisent-ai/wisent-errors/blob/main/docs/errors/tools.md';
+const DOCS = `${ORIGINS["github.com"]}/wisent-ai/wisent-errors/blob/main/docs/errors/tools.md`;
 
 const cause = (id, failed, why, observed, remedy, test) => ({
   id, code: 'config', usage: false, exit: null, failed, cause: why, observed, remedy, test: `tests/tools/parts.mjs::${test}`,

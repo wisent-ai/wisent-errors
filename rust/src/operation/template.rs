@@ -1,7 +1,7 @@
 //! The `{name}` templates a cause or a warning is written in: how the
 //! renderer reads them, and what in them it would never fill. The
-//! JavaScript, Python and Swift runtimes read a template the same way, so the
-//! four fill and refuse alike.
+//! JavaScript and Swift runtimes read a template the same way, so the
+//! three fill and refuse alike.
 //!
 //! A template is read left to right. `{` opens a placeholder that the next
 //! `}` closes, unless another `{` comes first: then the first `{` never

@@ -2,6 +2,40 @@
 
 ## Unreleased
 
+- Rust: the build script is the one call to `wisent_embed::build::write_origins()`, Kodeks's
+  `wisent-embed` taken as a build dependency, instead of a copy of it; the `origin!` macro it
+  writes from `origins.json` is unchanged.
+
+- `wisent_errors::testing` (feature `testing`, for a product's tests) and
+  `@wisent/errors/testing` hold a product's refusals as each product's
+  `tests/support/` held them in a copy of its own: `whole`, `HOLE` (one or
+  more characters), `MAYBE` (any, none included), `assert_whole`,
+  `each_once`, `hole`, `fill` and `fill_with`; in Rust also
+  `declared_causes(bin)`, `listed`, `named`, `Cause`, `Declared`, `held`,
+  `answered_as`, `answered_whole`, `refused_whole`, `refused_by` and
+  `refusal_template`. Where the copies differed the stricter reading holds:
+  a hole owes a character; `fill` refuses a placeholder the test gives no
+  value for instead of making it a hole; an envelope holds exactly its six
+  fields with the declared code, exit and retryable; a refused run says
+  nothing on stderr; an id two functionalities declare in other words is
+  refused until named `<operation>/<id>`; `each_once` gives each template a
+  line of its own however the lines fit. `docs/guides/testing.md`; proved by
+  `tests/testing/main.rs` and `tests/testing/whole.mjs`.
+
+- Filing a support report and reading one back are network waits of `stado_wait`, said on
+  stderr and listed by `stado waits`, as delivering telemetry already was.
+
+- The Python package `wisent_errors` (`python/`) is gone, and with it the pip
+  dependency form: a Python consumer moves to the Rust crate, which builds,
+  renders and chains the same envelope (`Failure::new`, `Failure::or_fallback`,
+  `render`, `chain`), classifies the same codes (`Code::parse`,
+  `Code::or_fallback`, `Code::from_upstream_status`, `exit_code`) and holds a
+  declaration to the same rules (`template_problems`, `catalogue_problems`).
+  `codegen/generate.mjs` writes three runtimes, `wisent_errors.envelope.build`
+  is started through Rust, JavaScript and Swift, and `ci/check.mjs` checks
+  those three catalogues. The nine untested-cause entries that pointed at
+  Python tests are gone with the runtime they stood for.
+
 - A refused collector address, a refused event and an answer that is not the
   collector's now tell the user to name "the telemetry collector" and "the
   collector deployment" instead of the internal name of the service behind it.

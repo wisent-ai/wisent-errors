@@ -59,7 +59,7 @@ extension OwnFailures {
 
     public static let envelopeBuild = Operation(
         id: "wisent_errors.envelope.build",
-        entries: ["Rust: Failure::new", "JavaScript: failure, raise", "Python: failure, raise_failure", "Swift: Failure(failurePoint:code:service:)"],
+        entries: ["Rust: Failure::new", "JavaScript: failure, raise", "Swift: Failure(failurePoint:code:service:)"],
         uses: [],
         summary: "build one failure envelope strictly, refusing a point, a service, a code or a detail that would make it read like a report while it says nothing",
         docs: "https://github.com/wisent-ai/wisent-errors/blob/main/docs/errors/envelope.md",

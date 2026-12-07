@@ -11,7 +11,7 @@
 # wisent-errors
 
 One failure envelope for the whole fleet: one vocabulary, one shape, one place to
-look a code up. Four runtimes -- Rust, Python, JavaScript, Swift -- generated from
+look a code up. Three runtimes -- Rust, JavaScript, Swift -- generated from
 one catalogue and proven byte-identical to each other.
 
 ## The envelope
@@ -111,6 +111,15 @@ its tests and raising sites; what each refuses is in
 [docs/maintaining/layout-and-checks.md](docs/maintaining/layout-and-checks.md#the-lint-a-product-runs).
 Warnings are declared beside causes: [docs/guides/warnings.md](docs/guides/warnings.md).
 
+### Holding refusals in a product's tests, behind `testing`
+
+The Rust crate's `testing` feature (`wisent_errors::testing`) and
+`@wisent/errors/testing` are what a product's tests hold its words to: a
+text whole to a template whose `{hole}` stands for words the run decides,
+every value of a declaration named, and in Rust a refusal's envelope held
+whole to the cause the built program's `errors list --json` declares:
+[docs/guides/testing.md](docs/guides/testing.md).
+
 ## Reporting a failure must never fail
 
 An error path that throws takes the diagnosis with it, which is how hours of an
@@ -128,7 +137,7 @@ const envelope = failureOrFallback({ failurePoint: whatever, code: maybe, servic
 ```
 
 `failure()` and `Failure::new` stay strict, for call sites that want to fail loud.
-`codeOrFallback` / `code_or_fallback` / `Code::or_fallback` coerce one code
+`codeOrFallback` / `Code::or_fallback` / `Code.orFallback` coerce one code
 without throwing; three products wrote that coercion by hand during their
 migration, which is the duplication this package exists to remove.
 
@@ -151,18 +160,6 @@ raise({
   cause: refreshFailure,          // optional, recursive
   context: { subscription: id },  // optional, scalars only
 });
-```
-
-```python
-from wisent_errors import failure, raise_failure, render
-
-raise_failure(
-    failure_point="stado.cli.registry-pull",
-    code="infra_down",
-    service="stado",
-    impact="the registry read this command needed",
-    detail=str(error),
-)
 ```
 
 ```rust
@@ -189,7 +186,7 @@ functionality of its failure catalogue, tried now or skipped with why, and
 `diagnosis::problems` fails the product's test when a functionality has no
 check ([docs/diagnosis.md](docs/diagnosis.md)).
 
-`Code::from_upstream_status` / `from_upstream_status` / `fromUpstreamStatus`
+`Code::from_upstream_status` / `fromUpstreamStatus` / `Code.fromUpstream(status:)`
 classify an HTTP status the same way in all three. A 5xx is `infra_down` and
 never `not_found`: collapsing server errors into "nothing there" is what let a
 storage outage read as an empty queue. A 402 Payment Required is `auth`: the
@@ -269,7 +266,7 @@ Every command, what it prints and its refusals:
 ## Layout, and how it stays one thing
 
 What each directory holds, and the checks that keep the catalogue, the
-declaration rules and the four runtimes one thing, are in
+declaration rules and the three runtimes one thing, are in
 [docs/maintaining/layout-and-checks.md](docs/maintaining/layout-and-checks.md). Generated files are
 committed, so a consumer needs no build step, and `ci/check.mjs` fails if they
 drift from the catalogue or this package's own failures break its own rules.

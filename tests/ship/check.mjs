@@ -1,9 +1,9 @@
 // Real test of `node ci/check.mjs`, what must hold before this package
 // ships: the generated code matches the catalogue, the envelope schema states
 // the catalogue's vocabulary, the package's own failure catalogue holds in
-// every runtime, and the node tests pass (docs/errors/tools.md,
-// `wisent_errors.ship.check`, "Started through: `node ci/check.mjs`"; the
-// `checks` gate of .wisent-release.json runs it).
+// every runtime, and the node tests pass (docs/errors/tools.md, the
+// functionality catalogue/failures/tools.json declares for the entry `node
+// ci/check.mjs`; the `checks` gate of .wisent-release.json runs it).
 //
 //   node --test tests/ship/check.mjs
 //
@@ -41,7 +41,8 @@
 // the passing run's lines are the check's own, and this test, run against
 // this tree, passed with them. The functionality and file counts are read
 // from the copy, as the check counts them, because the catalogue and the
-// tests grow.
+// tests grow; the check's functionality id and its page are read from the
+// copy's catalogue, as the check's refusal names them.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -49,16 +50,17 @@ import { basename, join, relative, resolve } from 'node:path';
 import { test } from 'node:test';
 
 const root = resolve(import.meta.dirname, '../..');
-const TOOLS = 'https://github.com/wisent-ai/wisent-errors/blob/main/docs/errors/tools.md';
+// The check's own entry, by which its functionality is found in the catalogue.
+const ENTRY = 'node ci/check.mjs';
 const SELF = 'tests/ship/check.mjs';
 const NAME = 'check_refuses_a_schema_naming_other_codes_than_the_catalogue';
 // The statuses the check answered: every check held, a check failed.
 const EXIT_SUCCESS = 0;
 const EXIT_FAILURE = 1;
 // Set in the passing run's environment: this file then runs inside a check of a copy, and copies the package no further.
-const NESTED = 'WISENT_ERRORS_SHIP_CHECK_NESTED';
+const NESTED = 'SHIP_CHECK_NESTED';
 // What a checkout holds that is not the package: git's own, build output, caches.
-const SCRATCH = new Set(['.git', 'target', '.build', 'node_modules', '__pycache__', 'wisent_errors.egg-info']);
+const SCRATCH = new Set(['.git', 'target', '.build', 'node_modules']);
 const CODES = 'config, auth, not_found, rate_limit, unanswered, infra_down, refused, unknown';
 
 // The child's whole environment: PATH, and a home, temporary directory and XDG directories inside the case.
@@ -99,6 +101,9 @@ test(NAME, () => {
   // The functionalities each runtime's catalogue holds, as the check counts them: node adds the parts loader's own.
   const parts = readdirSync(join(copy, 'catalogue', 'failures'), { recursive: true }).filter((name) => name.endsWith('.json'));
   const operations = parts.flatMap((name) => JSON.parse(readFileSync(join(copy, 'catalogue', 'failures', name), 'utf8')).operations);
+  // The functionality the check refuses as, and the page its causes are listed on, as the copy's catalogue declares them.
+  const shipping = operations.find((operation) => operation.entries.includes(ENTRY));
+  assert.ok(shipping, `the catalogue declares a functionality started through ${ENTRY}`);
   const count = (runtime) => operations.filter((operation) => operation.runtimes.includes(runtime)).length + (runtime === 'node' ? 1 : 0);
   const tests = readdirSync(join(copy, 'tests'), { withFileTypes: true })
     .filter((area) => area.isDirectory())
@@ -116,13 +121,13 @@ test(NAME, () => {
           'FAIL  schema and catalogue name the same codes\n' +
           `        Error: comparing the codes of schema/failure.schema.json with catalogue/codes.json: the schema names other codes than the catalogue, so a checked envelope and a generated runtime disagree; observed: catalogue ${CODES}; schema ${CODES}, offline\n` +
           '        fix: change schema/failure.schema.json to name what catalogue/codes.json names\n' +
-          `        cause: wisent_errors.ship.check.vocabulary-differs; ${TOOLS}#wisent_errors-ship-check-vocabulary-differs\n` +
+          `        cause: ${shipping.id}.vocabulary-differs; ${shipping.docs}#${shipping.id.replaceAll('.', '-')}-vocabulary-differs\n` +
           'ok    schema and catalogue name the same severities\n' +
           'ok    the failure point pattern is stated once\n' +
           `FAIL  ${node}\n` +
-          '        wisent_errors.ship.check:\n' +
-          `          reading the test wisent_errors.ship.check.vocabulary-differs names: ${join(copy, SELF)} is absent, and ${untested} does not list it with the reason it cannot be provoked locally; observed: ${SELF}::${NAME}; fix: write that test, name the one that provokes the cause, or list ${SELF}::${NAME} in ${untested} with why no local state can provoke it\n` +
-          ['js', 'rust', 'python', 'swift'].map((runtime) => `ok    this package's own ${runtime} failure catalogue holds (${count(runtime)} functionalities)\n`).join('') +
+          `        ${shipping.id}:\n` +
+          `          reading the test ${shipping.id}.vocabulary-differs names: ${join(copy, SELF)} is absent, and ${untested} does not list it with the reason it cannot be provoked locally; observed: ${SELF}::${NAME}; fix: write that test, name the one that provokes the cause, or list ${SELF}::${NAME} in ${untested} with why no local state can provoke it\n` +
+          ['js', 'rust', 'swift'].map((runtime) => `ok    this package's own ${runtime} failure catalogue holds (${count(runtime)} functionalities)\n`).join('') +
           `ok    the node tests pass (${tests.length} files)\n` +
           `\n2 check(s) failed: schema and catalogue name the same codes; ${node}\n`,
         stderr: '',
@@ -153,7 +158,7 @@ test(NAME, () => {
             'ok    schema and catalogue name the same severities\n' +
             'ok    the failure point pattern is stated once\n' +
             `ok    ${node}\n` +
-            ['js', 'rust', 'python', 'swift'].map((runtime) => `ok    this package's own ${runtime} failure catalogue holds (${count(runtime)} functionalities)\n`).join('') +
+            ['js', 'rust', 'swift'].map((runtime) => `ok    this package's own ${runtime} failure catalogue holds (${count(runtime)} functionalities)\n`).join('') +
             `ok    the node tests pass (${tests.length + 1} files)\n` +
             '\nall checks passed\n',
           stderr: '',

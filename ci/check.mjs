@@ -47,8 +47,8 @@ report('the failure point pattern is stated once', catalogue.failure_point.patte
 // 3. this package's own failure catalogue holds, in every runtime it is generated into.
 // Its raising sites are the runtimes and the commands under ci/ and codegen/.
 // The fleet's revision probes (tests/inventory.mjs) are Oko's own, not this package's.
-const SOURCES = ['js', 'rust/src', 'python/wisent_errors', 'swift/Sources', 'ci', 'codegen'];
-for (const runtime of ['node', 'js', 'rust', 'python', 'swift']) {
+const SOURCES = ['js', 'rust/src', 'swift/Sources', 'ci', 'codegen'];
+for (const runtime of ['node', 'js', 'rust', 'swift']) {
   const operations = guarded(() => (runtime === 'node' ? ownOperations() : operationsFor(runtime, readParts())));
   const own = guarded(() => checkListing(operations.map((operation) => listing(operation, EXIT_FAILURE)), ROOT, null, SOURCES));
   const refused = own.report.filter((entry) => entry.problems.length > 0);

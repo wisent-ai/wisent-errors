@@ -17,6 +17,7 @@ public final class SupportReports: ObservableObject {
     @Published public var email = ""
     @Published public var withFailure = true
     @Published public private(set) var sending = false
+    @Published public private(set) var refreshing = false
     @Published public private(set) var filed: String?
     @Published public private(set) var failure: String?
     @Published public private(set) var reports: [[String: Any]] = []
@@ -26,14 +27,20 @@ public final class SupportReports: ObservableObject {
     }
 
     public func send() async {
-        guard let telemetry else { return }
+        guard let telemetry, !sending else { return }
+        let cleanDetails = details.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanDetails.isEmpty else { return }
+        let cleanSubject = subject.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
         sending = true
         failure = nil
         filed = nil
         defer { sending = false }
         do {
-            let answer = try await telemetry.fileReport(subject: subject, description: details, email: email, withFailure: withFailure)
-            filed = "Filed as \(answer["id"] as? String ?? "?"). Replies appear below."
+            let answer = try await telemetry.fileReport(subject: cleanSubject, description: cleanDetails, email: cleanEmail, withFailure: withFailure)
+            let reportId: String
+            if let id = answer["id"] as? String { reportId = id } else { reportId = "?" }
+            filed = "Filed as \(reportId). Replies appear below."
             subject = ""
             details = ""
             await refresh()
@@ -43,7 +50,9 @@ public final class SupportReports: ObservableObject {
     }
 
     public func refresh() async {
-        guard let telemetry else { return }
+        guard let telemetry, !refreshing else { return }
+        refreshing = true
+        defer { refreshing = false }
         do {
             reports = try await telemetry.reports()
         } catch {
@@ -91,19 +100,31 @@ public struct SupportReportView: View {
                         Text("No report filed from this installation yet.").foregroundStyle(.secondary)
                     }
                     ForEach(Array(model.reports.enumerated()), id: \.offset) { _, report in
+                        let reportId: String = { if let s = report["id"] as? String { return s }; return "?" }()
+                        let reportSubject: String = { if let s = report["subject"] as? String { return s }; return "" }()
+                        let heading = "\(reportId) · \(reportSubject)"
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("\(report["id"] as? String ?? "?") · \(report["subject"] as? String ?? "")").bold()
+                            Text(heading).bold()
                             if let unread = report["unread"] as? String {
                                 Text(unread).font(.callout).foregroundStyle(.red).textSelection(.enabled)
                             } else {
-                                Text("Status: \(report["status"] as? String ?? "unknown")").font(.callout)
-                                ForEach((report["replies"] as? [[String: Any]]).map { Array($0.enumerated()) } ?? [], id: \.offset) { _, reply in
-                                    Text(reply["text"] as? String ?? "").textSelection(.enabled)
+                                let statusText: String = {
+                                    if let s = report["status"] as? String { return s }
+                                    return "unknown"
+                                }()
+                                Text("Status: \(statusText)").font(.callout)
+                                if let replies = report["replies"] as? [[String: Any]] {
+                                    ForEach(Array(replies.enumerated()), id: \.offset) { _, reply in
+                                        if let text = reply["text"] as? String {
+                                            Text(text).textSelection(.enabled)
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
-                    Button("Refresh") { Task { await model.refresh() } }
+                    Button(model.refreshing ? "Refreshing…" : "Refresh") { Task { await model.refresh() } }
+                        .disabled(model.refreshing)
                 }
             }
         }

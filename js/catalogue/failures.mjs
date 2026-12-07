@@ -7,7 +7,6 @@ export const ENVELOPE_BUILD = Object.freeze({
   "entries": [
     "Rust: Failure::new",
     "JavaScript: failure, raise",
-    "Python: failure, raise_failure",
     "Swift: Failure(failurePoint:code:service:)"
   ],
   "uses": [],
