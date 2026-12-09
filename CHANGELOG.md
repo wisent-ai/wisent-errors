@@ -2,7 +2,19 @@
 
 ## Unreleased
 
-- Rust: the build script is the one call to `wisent_embed::build::write_origins()`, Kodeks's
+- `wisent-mcp` 0.1.0 (`mcp/`) lives here, moved unchanged from wisent-formats with its
+  test (`tests/mcp`, gate `rust-mcp`) and `docs/features/mcp-tools.md`: it takes
+  `wisent-errors`, so in wisent-formats the two repositories required each other; a
+  dependent takes it from this repository with `dir` `mcp`. `wisent-embed` and
+  `wisent-embed-macros` are read from wisent-formats (`embed`, `embed/macros`) instead of
+  from Kodeks, and `wisent-args` and `wisent-args-derive` (`args`, `args/derive`) join
+  the packages read from wisent-formats.
+
+- `stado-wait` 0.2.4 and `skarbiec-crypto` 0.1.0 are read from wisent-formats (`wait`
+  and `crypto`) instead of from stado (`stado-rs/wait`) and skarbiec (`crates/crypto`);
+  same versions, features and dependencies.
+
+- Rust: the build script is the one call to `wisent_embed::build::write_origins()`, wisent-formats's
   `wisent-embed` taken as a build dependency, instead of a copy of it; the `origin!` macro it
   writes from `origins.json` is unchanged.
 
