@@ -83,6 +83,9 @@ const declared = (catalogue) =>
     .filter((name) => name.endsWith('.json'))
     .flatMap((name) => JSON.parse(readFileSync(join(catalogue, 'failures', name), 'utf8')).operations);
 
+// The entries that start `operation`: a part gives them as one list, or as one list per runtime (codegen/parts.mjs).
+const started = (operation) => (Array.isArray(operation.entries) ? operation.entries : Object.values(operation.entries).flat());
+
 // The three lines of a refusal of `operation`'s cause `id`, on the page the operation's causes are listed on.
 const refusal = (operation, id, sentence, remedy) =>
   `Error: ${sentence}\nfix: ${remedy}\ncause: ${operation.id}.${id}; ${operation.docs}#${operation.id.replaceAll('.', '-')}-${id}\n`;
@@ -107,7 +110,7 @@ test('generate_writes_what_the_catalogue_says_and_check_refuses_every_drift', ()
     cpSync(join(root, part), join(copy, part), { recursive: true, filter: (path) => !SCRATCH.has(basename(path)) });
   }
   const operations = declared(join(copy, 'catalogue'));
-  const generating = operations.find((operation) => operation.entries.includes(ENTRY));
+  const generating = operations.find((operation) => started(operation).includes(ENTRY));
   assert.ok(generating, `the catalogue declares a functionality started through ${ENTRY}`);
   // The functionality the generator uses that declares the cause `id`.
   const using = (id) => {

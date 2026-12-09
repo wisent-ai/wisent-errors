@@ -15,7 +15,7 @@
 //!   `crate::names::{LIBRARY_ID, TELEMETRY_ID}`). Every step of the
 //!   product's side of the flow (filing, keeping the key, reading the reply)
 //!   goes through the binary. The two requests this file makes itself
-//!   (`wolanie2::get` of the agent's ticket list, `wolanie2::post` of a reply) are
+//!   (`klient` GET of the agent's ticket list, `klient` POST of a reply) are
 //!   not the product's steps done around it: they are the support agent's,
 //!   the person on the other side of the real flow, whose reply `support
 //!   status` exists to read back. No product command sends them; a

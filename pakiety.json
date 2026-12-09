@@ -353,7 +353,7 @@
       "name": "wisent-embed",
       "source": {
         "dir": "embed",
-        "git": "https://github.com/wisent-ai/kodeks"
+        "git": "https://github.com/wisent-ai/wisent-formats"
       },
       "tests": [],
       "units": {
@@ -393,7 +393,7 @@
       "name": "wisent-embed-macros",
       "source": {
         "dir": "embed/macros",
-        "git": "https://github.com/wisent-ai/kodeks"
+        "git": "https://github.com/wisent-ai/wisent-formats"
       },
       "tests": [],
       "units": {
@@ -522,8 +522,8 @@
       },
       "name": "stado-wait",
       "source": {
-        "dir": "stado-rs/wait",
-        "git": "https://github.com/wisent-ai/stado"
+        "dir": "wait",
+        "git": "https://github.com/wisent-ai/wisent-formats"
       },
       "tests": [],
       "units": {
@@ -720,13 +720,12 @@
       "member": false,
       "metadata": {
         "description": "Skarbiec's own cryptography: hashes, ciphers, X25519, Ed25519 and the OpenPGP subset its vaults were written in, with no dependency on any other crate or program.",
-        "readme": "README.md",
-        "repository": "https://github.com/wisent-ai/skarbiec"
+        "readme": "README.md"
       },
       "name": "skarbiec-crypto",
       "source": {
-        "dir": "crates/crypto",
-        "git": "https://github.com/wisent-ai/skarbiec"
+        "dir": "crypto",
+        "git": "https://github.com/wisent-ai/wisent-formats"
       },
       "tests": [],
       "units": {
@@ -978,6 +977,161 @@
       "units": {
         "target": {
           "dependencies": [],
+          "features": []
+        }
+      },
+      "version": "0.1.0"
+    },
+    {
+      "bins": [],
+      "build_script": null,
+      "edition": "2024",
+      "examples": [],
+      "features": {},
+      "id": "wisent-args 0.1.0",
+      "lib": {
+        "crate": "wisent_args",
+        "crate_types": [
+          "lib"
+        ],
+        "edition": "2024",
+        "path": "src/lib.rs",
+        "proc_macro": false
+      },
+      "links": null,
+      "member": false,
+      "metadata": {
+        "description": "A program's command line declared as Rust types and read into them, with its help, usage lines and refusals"
+      },
+      "name": "wisent-args",
+      "source": {
+        "dir": "args",
+        "git": "https://github.com/wisent-ai/wisent-formats"
+      },
+      "tests": [],
+      "units": {
+        "target": {
+          "dependencies": [
+            {
+              "alias": "argumenty_makra",
+              "kind": "normal",
+              "package": "wisent-args-derive 0.1.0",
+              "platform": null
+            }
+          ],
+          "features": []
+        }
+      },
+      "version": "0.1.0"
+    },
+    {
+      "bins": [],
+      "build_script": null,
+      "edition": "2024",
+      "examples": [],
+      "features": {},
+      "id": "wisent-args-derive 0.1.0",
+      "lib": {
+        "crate": "wisent_args_derive",
+        "crate_types": [],
+        "edition": "2024",
+        "path": "src/lib.rs",
+        "proc_macro": true
+      },
+      "links": null,
+      "member": false,
+      "metadata": {
+        "description": "The CommandLine, Arguments, Verbs and Choice derives of wisent-args"
+      },
+      "name": "wisent-args-derive",
+      "source": {
+        "dir": "args/derive",
+        "git": "https://github.com/wisent-ai/wisent-formats"
+      },
+      "tests": [],
+      "units": {
+        "host": {
+          "dependencies": [
+            {
+              "alias": "tokeny",
+              "kind": "normal",
+              "package": "wisent-derive-tokens 0.1.0",
+              "platform": null
+            }
+          ],
+          "features": []
+        }
+      },
+      "version": "0.1.0"
+    },
+    {
+      "bins": [],
+      "build_script": "build.rs",
+      "edition": "2024",
+      "examples": [],
+      "features": {},
+      "id": "wisent-mcp 0.1.0",
+      "lib": {
+        "crate": "wisent_mcp",
+        "crate_types": [
+          "lib"
+        ],
+        "edition": "2024",
+        "path": "src/lib.rs",
+        "proc_macro": false
+      },
+      "links": null,
+      "member": true,
+      "metadata": {
+        "description": "A product's argumenty command line served as Model Context Protocol tools over standard input and output: every command a tool, each call run in the product's own program, a person's decisions never callable"
+      },
+      "name": "wisent-mcp",
+      "source": {
+        "path": "mcp"
+      },
+      "tests": [
+        {
+          "harness": true,
+          "kind": "integration",
+          "name": "mcp",
+          "path": "tests/mcp/main.rs",
+          "required_features": []
+        }
+      ],
+      "units": {
+        "target": {
+          "dependencies": [
+            {
+              "alias": "argumenty",
+              "kind": "normal",
+              "package": "wisent-args 0.1.0",
+              "platform": null
+            },
+            {
+              "alias": "dane",
+              "kind": "normal",
+              "package": "wisent-data 0.1.0",
+              "platform": null
+            },
+            {
+              "alias": "wisent-errors",
+              "kind": "normal",
+              "package": "wisent-errors 2.6.39",
+              "platform": null
+            },
+            {
+              "alias": "stado-wait",
+              "kind": "normal",
+              "package": "stado-wait 0.2.4",
+              "platform": null
+            },
+            {
+              "alias": "wisent_embed",
+              "kind": "build",
+              "package": "wisent-embed 0.1.0",
+              "platform": null
+            }
+          ],
           "features": []
         }
       },

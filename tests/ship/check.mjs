@@ -102,7 +102,9 @@ test(NAME, () => {
   const parts = readdirSync(join(copy, 'catalogue', 'failures'), { recursive: true }).filter((name) => name.endsWith('.json'));
   const operations = parts.flatMap((name) => JSON.parse(readFileSync(join(copy, 'catalogue', 'failures', name), 'utf8')).operations);
   // The functionality the check refuses as, and the page its causes are listed on, as the copy's catalogue declares them.
-  const shipping = operations.find((operation) => operation.entries.includes(ENTRY));
+  // A part gives an operation's entries as one list, or as one list per runtime (codegen/parts.mjs).
+  const started = (operation) => (Array.isArray(operation.entries) ? operation.entries : Object.values(operation.entries).flat());
+  const shipping = operations.find((operation) => started(operation).includes(ENTRY));
   assert.ok(shipping, `the catalogue declares a functionality started through ${ENTRY}`);
   const count = (runtime) => operations.filter((operation) => operation.runtimes.includes(runtime)).length + (runtime === 'node' ? 1 : 0);
   const tests = readdirSync(join(copy, 'tests'), { withFileTypes: true })

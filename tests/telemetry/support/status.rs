@@ -28,11 +28,15 @@ pub(super) fn support_status_reads_back_what_support_answered() {
     let kept = case.read(&format!("support/{id}.json"));
 
     // The support agent's side: the ticket carries the installation's report.
-    let listed = wolanie2::get(&agent("/v1/support/tickets"))
-        .set("x-support-token", &token())
-        .call()
+    // A 4xx or 5xx answer is the agent's request refused, not a ticket list.
+    let client = klient::blocking::Client::new();
+    let listed = client
+        .get(agent("/v1/support/tickets"))
+        .header("x-support-token", token())
+        .send()
+        .and_then(klient::blocking::Response::error_for_status)
         .expect("the agent lists tickets")
-        .into_string()
+        .text()
         .expect("the answer");
     let tickets: Value = dane::from_str(&listed).expect("the tickets are JSON");
     let ticket = tickets
@@ -45,10 +49,13 @@ pub(super) fn support_status_reads_back_what_support_answered() {
     let report = &ticket["metadata"]["installation_report"];
     assert_eq!((&report["product"], &report["failure"]["cause_id"]), (&json!(PRODUCT), &json!("pairs-unreadable")));
     assert_eq!(report["installation"], case.json("installation.json")["id"], "the report names this installation");
-    wolanie2::post(&agent(&format!("/v1/support/tickets/{}/reply", ticket["id"].as_str().expect("the ticket id"))))
-        .set("x-support-token", &token())
-        .set("content-type", "application/json")
-        .send_string(&json!({ "body_text": "Fixed in the next release." }).to_string())
+    client
+        .post(agent(&format!("/v1/support/tickets/{}/reply", ticket["id"].as_str().expect("the ticket id"))))
+        .header("x-support-token", token())
+        .header("content-type", "application/json")
+        .body(json!({ "body_text": "Fixed in the next release." }).to_string())
+        .send()
+        .and_then(klient::blocking::Response::error_for_status)
         .expect("the agent replies");
 
     let reports = case.run(&["support", "status"]).succeeded();

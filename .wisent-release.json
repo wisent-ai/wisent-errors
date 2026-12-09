@@ -22,6 +22,7 @@
     {"name": "rust-errors-page", "argv": ["kompilator", "test", "--package-dir", "rust", "--features", "cli-output,telemetry,diagnosis", "--test", "errors"], "kind": "test"},
     {"name": "rust-testing", "argv": ["kompilator", "test", "--package-dir", "rust", "--features", "cli-output,telemetry,diagnosis,testing", "--test", "testing"], "kind": "test"},
     {"name": "rust-telemetry-local-and-collector", "argv": ["kompilator", "test", "--package-dir", "rust", "--features", "cli-output,telemetry,diagnosis", "--test", "telemetry", "--", "the_command_line_says_which_word_it_cannot_read", "consent::", "store::", "queued::", "delivery::unreached::"], "kind": "test"},
+    {"name": "rust-mcp", "argv": ["kompilator", "test", "--package-dir", "mcp", "--test", "mcp"], "kind": "test"},
     {"name": "swift-envelope-and-program", "argv": ["swift", "test", "--disable-keychain", "--filter", "EnvelopeBuildTests|DeclarationRuleTests|WarningDeclarationTests|ExplainedTests|DescribedTests|ProgramRunTests|ConsentAndStoreTests|UnreachedDeliveryTests|SupportRefusalTests"], "kind": "test"}
   ]
 }
