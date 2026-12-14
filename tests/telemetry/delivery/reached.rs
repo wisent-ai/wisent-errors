@@ -9,10 +9,9 @@
 //! - Rule 4: the flush is the crate's command line run as a process
 //!   (`Case::run`, main.rs), its event queued by the command's own
 //!   `telemetry failure`, sent over the network to the real collector
-//!   `WISENT_TELEMETRY_TEST_COLLECTOR` names (with the app its deployment
-//!   declares, `WISENT_TELEMETRY_TEST_APP_ID`, and a deployment failing on
-//!   its own side, `WISENT_TELEMETRY_TEST_FAILING_COLLECTOR`), given to the
-//!   command as its own `WISENT_TELEMETRY_COLLECTOR_URL`. That variable is
+//!   the deployment names (with its declared app and a deployment failing
+//!   on its own side), given to the command as its own collector override.
+//!   That variable is
 //!   not a stand-in: it is how an operator points the product at a
 //!   self-hosted collector, and the collector at the other end is the real one.
 //!   A case whose variable is unset fails with `blocked:` naming it.
@@ -29,10 +28,11 @@ use dane::{json, Value};
 
 use super::{delivery, queue_one, queued_event, stopped, DECLARED_APP, ONE_WAITS};
 use crate::{cause, collector, elsewhere, Case, FAILURE, PRODUCT, RETRY};
+use crate::names::{COLLECTOR_URL, DELIVER};
 
 fn an_event_reaches_the_collector() {
     let mut case = Case::for_app("accepted", &DECLARED_APP);
-    case.set("WISENT_TELEMETRY_COLLECTOR_URL", collector());
+    case.set(COLLECTOR_URL, collector());
     let event = queue_one(&mut case);
     let sent = case.run(&["telemetry", "flush"]).succeeded();
     case.note("event", json!(event));
@@ -46,7 +46,7 @@ fn an_app_the_collector_does_not_declare_stays_queued_with_its_refusal() {
     let app = "example-product-undeclared";
     let mut case = Case::for_app("undeclared-app", app);
     let address = collector();
-    case.set("WISENT_TELEMETRY_COLLECTOR_URL", address.as_str());
+    case.set(COLLECTOR_URL, address.as_str());
     let event = queue_one(&mut case);
     let queued = case.queued();
     let ran = case.run(&["telemetry", "flush"]);
@@ -59,7 +59,7 @@ fn an_app_the_collector_does_not_declare_stays_queued_with_its_refusal() {
         ONE_WAITS,
         &[
             format!("fix: the answer names what the collector refuses and how to fix it; when its cause is app-undeclared, declare app {app} in the collector deployment's MOBILE_ANALYTICS_APPS_JSON with its collector URL and an analytics backend; the events are sent again on the next flush"),
-            cause("wisent-errors.telemetry.deliver", "collector-refused", "telemetry"),
+            cause(DELIVER, "collector-refused", "telemetry"),
         ],
     );
     // The collector's declared refusal of an app it does not declare, quoted whole by the flush.
@@ -83,10 +83,11 @@ fn an_app_the_collector_does_not_declare_stays_queued_with_its_refusal() {
 /// A collector deployment that answers every event of a declared app with
 /// a server error, such as one whose database it cannot reach.
 fn failing_collector() -> String {
-    match std::env::var("WISENT_TELEMETRY_TEST_FAILING_COLLECTOR") {
+    const FAILING: &str = concat!(crate::library_prefix!(), "TELEMETRY_TEST_FAILING_COLLECTOR");
+    match std::env::var(FAILING) {
         Ok(address) => address,
         Err(error) => panic!(
-            "blocked: WISENT_TELEMETRY_TEST_FAILING_COLLECTOR is not set ({error}); set it to a collector deployment that answers with a server error, such as one that cannot reach its database"
+            "blocked: {FAILING} is not set ({error}); set it to a collector deployment that answers with a server error, such as one that cannot reach its database"
         ),
     }
 }
@@ -96,7 +97,7 @@ fn a_collector_failing_on_its_side_keeps_the_events_with_its_own_failure() {
     // The collector checks the app before it writes: only an app it declares
     // reaches the store that fails.
     let mut case = Case::for_app("failing-collector", &DECLARED_APP);
-    case.set("WISENT_TELEMETRY_COLLECTOR_URL", failing.as_str());
+    case.set(COLLECTOR_URL, failing.as_str());
     let event = queue_one(&mut case);
     let queued = case.queued();
     let ran = case.run(&["telemetry", "flush"]);
@@ -109,7 +110,7 @@ fn a_collector_failing_on_its_side_keeps_the_events_with_its_own_failure() {
         ONE_WAITS,
         &[
             format!("fix: nothing on this machine is to fix: the events are sent again on the next flush; a collector that keeps failing is reported with `{PRODUCT} support report`, or from an app's Help → Report a Problem"),
-            cause("wisent-errors.telemetry.deliver", "collector-failed", "telemetry"),
+            cause(DELIVER, "collector-failed", "telemetry"),
         ],
     );
     assert!(answer.len() > 4, "the status and the collector's own words follow HTTP 5: {answer}");
@@ -120,7 +121,7 @@ fn a_collector_failing_on_its_side_keeps_the_events_with_its_own_failure() {
 fn an_address_that_is_not_a_collector_is_named() {
     let mut case = Case::new("not-a-collector");
     let address = elsewhere("/robots.txt");
-    case.set("WISENT_TELEMETRY_COLLECTOR_URL", address.as_str());
+    case.set(COLLECTOR_URL, address.as_str());
     let event = queue_one(&mut case);
     let ran = case.run(&["telemetry", "flush"]);
     let rest = stopped(
@@ -131,7 +132,7 @@ fn an_address_that_is_not_a_collector_is_named() {
         &format!(" from {address}"),
         &[
             format!("fix: check that {address} is the telemetry collector, /api/analytics/mobile/collect"),
-            cause("wisent-errors.telemetry.deliver", "collector-answer-unreadable", "telemetry"),
+            cause(DELIVER, "collector-answer-unreadable", "telemetry"),
         ],
     );
     let Some((_, status)) = rest.rsplit_once("; observed: HTTP ") else {
@@ -141,8 +142,7 @@ fn an_address_that_is_not_a_collector_is_named() {
     assert_eq!(queued_event(&case), event, "the event still waits");
 }
 
-/// The flush against the real collector `WISENT_TELEMETRY_TEST_COLLECTOR`
-/// names: an app it does not declare, an accepted event, an address that is
+/// The flush against the real collector: an app it does not declare, an accepted event, an address that is
 /// not a collector.
 #[test]
 fn telemetry_delivery_reached_refuses_what_it_cannot_do_and_does_the_rest() {
@@ -152,7 +152,7 @@ fn telemetry_delivery_reached_refuses_what_it_cannot_do_and_does_the_rest() {
 }
 
 /// The flush against a collector failing on its own side, which only a
-/// deployment `WISENT_TELEMETRY_TEST_FAILING_COLLECTOR` names provides.
+/// dedicated test deployment provides.
 #[test]
 fn telemetry_delivery_failing_keeps_the_events_with_the_collectors_own_failure() {
     a_collector_failing_on_its_side_keeps_the_events_with_its_own_failure();

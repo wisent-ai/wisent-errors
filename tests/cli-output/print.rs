@@ -1,6 +1,5 @@
-//! `cli_output::output`, the print every Wisent CLI's result goes through:
-//! the result printed as pretty JSON and as `path: value` text, and each of
-//! its refusals, a declared cause of `wisent_errors.cli_output.print`.
+//! `cli_output::output` is a library entry point, not a `print` subcommand.
+//! A caller can give it values that cannot be represented by the CLI's JSON.
 //!
 //!   kompilator test --package-dir rust --features cli-output --test cli-output-print
 //!
@@ -8,7 +7,7 @@
 //!   printed both ways, a result JSON cannot hold, a standard output whose
 //!   reader closed it, and (on macOS, the one host where a volume can be
 //!   filled without privileges) a standard output on a full disk. Every
-//!   cause of `wisent_errors.cli_output.print` names this test.
+//!   cause of this operation names this test.
 //!
 //! What is printed, and a closed or full standard output, can only be met
 //! by a process whose standard output is that, so those steps start this
@@ -18,18 +17,22 @@
 //! arranges the standard output in between and reads what the child
 //! printed and said.
 
+#[path = "../support/names.rs"]
+mod names;
+
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read, Write};
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 
-use wisent_errors::cli_output::output;
+use names::library::cli_output::output;
 
 /// The one test, which its children run again.
 const TEST: &str = "output_prints_the_result_or_says_the_declared_refusal";
 
 /// Set in a child: the step it runs as the process whose standard output
 /// the parent arranged.
-const CHILD: &str = "WISENT_ERRORS_PRINT_CHILD";
+const CHILD: &str = concat!(crate::library_prefix!(), "ERRORS_PRINT_CHILD");
 
 /// What a child prints once its harness has written its own lines.
 const READY: &str = "ready to print";
@@ -56,16 +59,66 @@ fn os_words(errno: i32) -> (String, String) {
     (format!("{:?}", error.kind()), error.to_string())
 }
 
-/// This test program started again as the child running `step`, its
-/// standard output `stdout`.
-fn child(step: &str, stdin: Stdio, stdout: Stdio) -> Command {
-    let mut command = Command::new(std::env::current_exe().expect("the test program names itself"));
-    command
-        .args([TEST, "--exact", "--nocapture", "--test-threads=1"])
-        .env(CHILD, step)
-        .stdin(stdin)
-        .stdout(stdout);
-    command
+struct Case(PathBuf);
+
+impl Case {
+    fn new() -> Self {
+        let target = Path::new(env!("KOMPILATOR_TARGET_TMPDIR"));
+        std::fs::create_dir_all(target).expect("make the test temporary directory");
+        let root = target.join(format!("print-{}", std::process::id()));
+        std::fs::create_dir(&root).expect("make the case's directory");
+        let case = Self(root);
+        for name in ["home", "tmp"] {
+            std::fs::create_dir(case.0.join(name)).expect("make the case's directories");
+        }
+        case
+    }
+
+    fn command(&self, program: impl AsRef<std::ffi::OsStr>) -> Command {
+        let mut command = Command::new(program);
+        command.env_clear().current_dir(&self.0)
+            .env("HOME", self.0.join("home"))
+            .env("TMPDIR", self.0.join("tmp"));
+        command
+    }
+
+    fn child(&self, step: &str, stdin: Stdio, stdout: Stdio) -> Command {
+        let mut command = self.command(std::env::current_exe().expect("the test program names itself"));
+        command.args([TEST, "--exact", "--nocapture", "--test-threads=1"])
+            .env(CHILD, step)
+            .stdin(stdin)
+            .stdout(stdout)
+            .stderr(Stdio::piped());
+        command
+    }
+
+    // The harness writes its own preamble before the child calls the library.
+    fn capture(&self, step: &str, stderr: &str) -> String {
+        let printed = self.child(step, Stdio::null(), Stdio::piped()).output().expect("the test program starts again");
+        assert_eq!(printed.status.code(), Some(0), "{}", String::from_utf8_lossy(&printed.stderr));
+        assert_eq!(String::from_utf8(printed.stderr).expect("UTF-8 stderr"), stderr);
+        let stdout = String::from_utf8(printed.stdout).expect("the child prints UTF-8");
+        stdout.split_once(PRINTED).expect("the harness preamble ended").1.to_owned()
+    }
+}
+
+impl Drop for Case {
+    fn drop(&mut self) {
+        if let Err(error) = std::fs::remove_dir_all(&self.0) {
+            eprintln!("removing {}: {error}", self.0.display());
+        }
+    }
+}
+
+fn unrepresentable() -> HashMap<(u8, u8), u8> {
+    HashMap::from([((1, 2), 3)])
+}
+
+fn refuse_serialization() -> ! {
+    print!("{PRINTED}");
+    let error = output::<_, dane::Error>(&unrepresentable(), false).expect_err("a map keyed by pairs has no JSON form");
+    eprintln!("{REFUSED}{error}");
+    std::process::exit(0);
 }
 
 /// In a child: print the result both ways, then end.
@@ -105,39 +158,30 @@ fn print_when_told() -> ! {
 fn refusal(mut child: Child, between: impl FnOnce(&mut Child)) -> String {
     let mut said = BufReader::new(child.stderr.take().expect("the child's standard error is piped"));
     let mut line = String::new();
-    while !line.contains(READY) {
-        line.clear();
-        assert_ne!(said.read_line(&mut line).expect("the child's standard error is read"), 0, "the child ended before it was ready");
-    }
+    said.read_line(&mut line).expect("the child's standard error is read");
+    assert_eq!(line, format!("{READY}\n"));
     between(&mut child);
     drop(child.stdin.take().expect("the child's standard input is piped"));
     let mut rest = String::new();
     said.read_to_string(&mut rest).expect("the child's standard error is read to its end");
     let status = child.wait().expect("the child ends");
     assert!(status.success(), "the child ran its step: {status:?}: {rest}");
-    let Some(refused) = rest.lines().find_map(|line| line.strip_prefix(REFUSED)) else {
-        panic!("the child said no refusal: {rest}");
-    };
-    refused.to_owned()
+    rest
 }
 
 #[test]
 fn output_prints_the_result_or_says_the_declared_refusal() {
     match std::env::var(CHILD).as_deref() {
         Ok("printed") => print_both_ways(),
+        Ok("invalid") => refuse_serialization(),
         Ok("closed" | "full") => print_when_told(),
         _ => {}
     }
 
     // A result, printed as pretty JSON and then as one line per field.
-    let printed = child("printed", Stdio::null(), Stdio::piped()).output().expect("the test program starts again");
-    assert!(printed.status.success(), "{}", String::from_utf8_lossy(&printed.stderr));
-    let stdout = String::from_utf8(printed.stdout).expect("the child prints UTF-8");
-    let Some((_, result)) = stdout.split_once(PRINTED) else {
-        panic!("the child printed no result: {stdout}");
-    };
+    let case = Case::new();
     assert_eq!(
-        result,
+        case.capture("printed", ""),
         concat!(
             "{\n",
             "  \"hosts\": [\n",
@@ -167,39 +211,32 @@ fn output_prints_the_result_or_says_the_declared_refusal() {
     );
 
     // A result JSON has no form for: refused before anything is written.
-    let mut unrepresentable: HashMap<(u8, u8), u8> = HashMap::new();
-    unrepresentable.insert((1, 2), 3);
-    let error = output::<_, dane::Error>(&unrepresentable, false).expect_err("a map keyed by pairs has no JSON form");
     let shape = std::any::type_name::<HashMap<(u8, u8), u8>>();
-    let encoder = dane::to_value(&unrepresentable).expect_err("serde_json refuses a map keyed by pairs").to_string();
-    assert_eq!(
-        error.to_string(),
-        format!("turning the result of type {shape} into JSON: the result holds a value JSON has no form for, such as a map whose keys are not text; observed: the encoder answered {encoder}; fix: give {shape} keys that serialize as strings, or a Serialize form that writes them as text")
-    );
+    let encoder = dane::to_value(&unrepresentable()).expect_err("pairs are not JSON keys");
+    let stderr = format!("{REFUSED}turning the result of type {shape} into JSON: the result holds a value JSON has no form for, such as a map whose keys are not text; observed: the encoder answered {encoder}; fix: give {shape} keys that serialize as strings, or a Serialize form that writes them as text\n");
+    assert_eq!(case.capture("invalid", &stderr), "", "a serialization refusal writes no stdout");
 
     // The reader of standard output goes away before the result is written.
-    let started = child("closed", Stdio::piped(), Stdio::piped()).stderr(Stdio::piped()).spawn().expect("the test program starts again");
+    let started = case.child("closed", Stdio::piped(), Stdio::piped()).spawn().expect("the test program starts again");
     let said = refusal(started, |child| drop(child.stdout.take()));
     let (kind, words) = os_words(EPIPE);
     assert_eq!(
         said,
-        format!("writing 8195 bytes of the result to standard output: whatever read standard output closed it before the result was written; observed: the write ended with {kind}: {words}; fix: keep the reading end open until the command ends, as in `command | jq .` rather than a reader that stops early")
+        format!("{REFUSED}writing 8195 bytes of the result to standard output: whatever read standard output closed it before the result was written; observed: the write ended with {kind}: {words}; fix: keep the reading end open until the command ends, as in `command | jq .` rather than a reader that stops early\n")
     );
 
     // Standard output redirected to a file on a volume filled once the
     // child's harness has written its own lines there.
     #[cfg(target_os = "macos")]
     {
-        let root = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("print-unwritable-{}", std::process::id()));
-        std::fs::create_dir_all(&root).expect("make the case's directory");
-        let volume = Volume::attached(&root);
+        let volume = Volume::attached(&case);
         let redirect = std::fs::File::create(volume.mount.join("printed.txt")).expect("create the redirect");
-        let started = child("full", Stdio::piped(), Stdio::from(redirect)).stderr(Stdio::piped()).spawn().expect("the test program starts again");
+        let started = case.child("full", Stdio::piped(), Stdio::from(redirect)).spawn().expect("the test program starts again");
         let said = refusal(started, |_| volume.filled());
         let (kind, words) = os_words(ENOSPC);
         assert_eq!(
             said,
-            format!("writing 8195 bytes of the result to standard output: the operating system refused the write for a reason other than a closed reader: a full disk behind a redirect, or a device gone; observed: the write ended with {kind}: {words}; fix: free space on the disk standard output is redirected to, or redirect it elsewhere, and run the command again")
+            format!("{REFUSED}writing 8195 bytes of the result to standard output: the operating system refused the write for a reason other than a closed reader: a full disk behind a redirect, or a device gone; observed: the write ended with {kind}: {words}; fix: free space on the disk standard output is redirected to, or redirect it elsewhere, and run the command again\n")
         );
     }
 }
@@ -207,25 +244,26 @@ fn output_prints_the_result_or_says_the_declared_refusal() {
 /// A 16 MiB HFS+ disk image of the case's own attached without privileges
 /// (only macOS's hdiutil does) and detached when dropped.
 #[cfg(target_os = "macos")]
-struct Volume {
-    mount: std::path::PathBuf,
+struct Volume<'a> {
+    case: &'a Case,
+    mount: PathBuf,
 }
 
 #[cfg(target_os = "macos")]
-fn hdiutil(arguments: &[&std::ffi::OsStr]) {
-    let output = Command::new("hdiutil").args(arguments).output().expect("hdiutil starts");
+fn hdiutil(case: &Case, arguments: &[&std::ffi::OsStr]) {
+    let output = case.command("/usr/bin/hdiutil").args(arguments).output().expect("hdiutil starts");
     assert!(output.status.success(), "hdiutil {arguments:?}: {}", String::from_utf8_lossy(&output.stderr));
 }
 
 #[cfg(target_os = "macos")]
-impl Volume {
-    fn attached(root: &std::path::Path) -> Volume {
-        let (image, mount) = (root.join("volume.dmg"), root.join("volume"));
+impl<'a> Volume<'a> {
+    fn attached(case: &'a Case) -> Self {
+        let (image, mount) = (case.0.join("volume.dmg"), case.0.join("volume"));
         std::fs::create_dir_all(&mount).expect("make the mount point");
         let os = std::ffi::OsStr::new;
-        hdiutil(&[os("create"), os("-size"), os("16m"), os("-fs"), os("HFS+"), os("-volname"), os("print-case"), image.as_os_str()]);
-        hdiutil(&[os("attach"), image.as_os_str(), os("-mountpoint"), mount.as_os_str(), os("-nobrowse")]);
-        Volume { mount }
+        hdiutil(case, &[os("create"), os("-size"), os("16m"), os("-fs"), os("HFS+"), os("-volname"), os("print-case"), image.as_os_str()]);
+        hdiutil(case, &[os("attach"), image.as_os_str(), os("-mountpoint"), mount.as_os_str(), os("-nobrowse")]);
+        Volume { case, mount }
     }
 
     /// Every block the volume has left taken by one file, written in
@@ -247,9 +285,9 @@ impl Volume {
 
 // A failed detach is said, not discarded; Drop never panics mid-failure.
 #[cfg(target_os = "macos")]
-impl Drop for Volume {
+impl Drop for Volume<'_> {
     fn drop(&mut self) {
-        match Command::new("hdiutil").arg("detach").arg(&self.mount).arg("-force").output() {
+        match self.case.command("/usr/bin/hdiutil").arg("detach").arg(&self.mount).arg("-force").output() {
             Ok(output) if output.status.success() => {}
             Ok(output) => eprintln!("hdiutil detach {}: {}", self.mount.display(), String::from_utf8_lossy(&output.stderr)),
             Err(error) => eprintln!("hdiutil detach {}: {error}", self.mount.display()),

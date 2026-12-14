@@ -1,4 +1,4 @@
-//! `wisent-errors warnings list`, `warnings page` and `warnings check`: the
+//! `warnings list`, `warnings page` and `warnings check`: the
 //! warnings the crate's command line declares, listed as JSON with each
 //! warning linked to its entry on docs/command-line.md, that page's section
 //! printed as the page holds it, and a warnings listing held to the
@@ -12,7 +12,7 @@
 //! - Rule 4: the three commands are the crate's real command line,
 //!   `crate::own_bin!(wisent-errors)`, run as a process with its
 //!   environment cleared and given only HOME, XDG_* and TMPDIR inside the
-//!   case's own directory under `CARGO_TARGET_TMPDIR`. They read no product
+//!   case's own directory under `KOMPILATOR_TARGET_TMPDIR`. They read no product
 //!   and no backend; the listing `warnings check` reads is what `warnings
 //!   list` printed, changed only where a step shows a refusal. No case
 //!   calls the library.
@@ -22,7 +22,7 @@
 //!   every listing `warnings check` reads is left as it was.
 //! - Rule 7: one test per command, each its success and its refusals.
 //! - Rule 9: the listing, the page and every refusal and problem here were
-//!   read from live runs of `wisent-errors` built from this tree
+//!   read from live runs of the command built from this tree
 //!   (2026-11-21 18:43, features cli-output, telemetry and diagnosis). They
 //!   were probed by hand with `env -i`, HOME and TMPDIR under target/probe
 //!   (`warnings check` with no listing, `warnings page --json`), and that
@@ -48,7 +48,7 @@ const USAGE: i32 = 2;
 /// https://pubs.opengroup.org/onlinepubs/9799919799/functions/exit.html
 const FAILURE: i32 = 1;
 
-const PAGE: &str = "https://github.com/wisent-ai/wisent-errors/blob/main/docs/command-line.md";
+use names::{CONSENT, LIBRARY_PROGRAM};
 
 /// A directory of the case's own, holding its home and temporary directory.
 struct Case {
@@ -57,7 +57,7 @@ struct Case {
 
 impl Case {
     fn new(name: &str) -> Self {
-        let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("warnings").join(format!("{name}-{}", std::process::id()));
+        let root = PathBuf::from(env!("KOMPILATOR_TARGET_TMPDIR")).join("warnings").join(format!("{name}-{}", std::process::id()));
         if let Err(error) = std::fs::remove_dir_all(&root) {
             assert_eq!(error.kind(), std::io::ErrorKind::NotFound, "{} is there before the case and cannot be removed: {error}", root.display());
         }
@@ -67,7 +67,7 @@ impl Case {
         Self { root }
     }
 
-    /// `wisent-errors <words>`: its status, stdout and stderr.
+    /// The command's status, stdout and stderr.
     fn run(&self, words: &[&str]) -> (i32, String, String) {
         let home = self.root.join("home");
         let output = Command::new(crate::own_bin!(wisent-errors))
@@ -81,9 +81,9 @@ impl Case {
             .env("XDG_DATA_HOME", home.join(".local/share"))
             .env("TMPDIR", self.root.join("tmp"))
             .output()
-            .expect("the wisent-errors command starts");
+            .expect("the library command starts");
         let Some(status) = output.status.code() else {
-            panic!("wisent-errors {words:?} ended without a status: {:?}", output.status);
+            panic!("{LIBRARY_PROGRAM} {words:?} ended without a status: {:?}", output.status);
         };
         (
             status,
@@ -124,16 +124,16 @@ fn fresh() -> Vec<String> {
     vec!["home".to_owned(), "tmp".to_owned()]
 }
 
-/// The three lines of a refusal of `wisent_errors.command.<step>`.
-fn refusal_of(step: &str, sentence: &str, fix: &str, cause: &str) -> String {
-    format!(
-        "Error: {sentence}\nfix: {fix}\ncause: wisent_errors.command.{step}.{cause}; https://github.com/wisent-ai/wisent-errors/blob/main/docs/errors/command.md#wisent_errors-command-{step}-{cause}\n"
-    )
+fn refusal_of(operation: &str, sentence: &str, fix: &str, cause: &str) -> String {
+    format!("Error: {sentence}\nfix: {fix}\n{}\n", names::cause_line(operation, cause, "command"))
 }
 
-/// The three lines of a refusal of `wisent_errors.command.arguments`.
 fn refusal(sentence: &str, fix: &str, cause: &str) -> String {
-    refusal_of("arguments", sentence, fix, cause)
+    refusal_of(names::ARGUMENTS, sentence, fix, cause)
+}
+
+fn listing_single(listing: &str) -> String {
+    dane::from_str::<Value>(listing).expect("the listing")[0].to_string()
 }
 
 /// `warnings check` passing the listing `warnings list` printed, then
@@ -165,22 +165,22 @@ fn warnings_check_holds_each_warning_to_the_declaration_rules() {
     assert_eq!(
         stderr,
         refusal(
-            "reading the operands of `wisent-errors warnings check`: the command takes the listing `<product> warnings list` printed and was given none; observed: its operands were []",
-            "give the listing `<product> warnings list` printed, as in `wisent-errors warnings check <warnings-list.json>`",
+            &format!("reading the operands of `{LIBRARY_PROGRAM} warnings check`: the command takes the listing `<product> warnings list` printed and was given none; observed: its operands were []"),
+            &format!("give the listing `<product> warnings list` printed, as in `{LIBRARY_PROGRAM} warnings check <warnings-list.json>`"),
             "operand-missing",
         )
     );
 
     // One functionality's object, not the list `warnings list` prints.
-    let single = r#"{"operation": "example.item.purge"}"#;
-    write("single.json", single);
+    let single = listing_single(&listing);
+    write("single.json", &single);
     let (status, stdout, stderr) = case.run(&["warnings", "check", "single.json"]);
     assert_eq!((status, stdout.as_str()), (FAILURE, ""), "{stderr}");
     assert_eq!(
         stderr,
         refusal_of(
-            "check",
-            "reading the warnings listing single.json: the document is not a list of functionalities as `warnings list` prints them; observed: the document holds the object {\"operation\":\"example.item.purge\"}",
+            names::CHECK,
+            &format!("reading the warnings listing single.json: the document is not a list of functionalities as `warnings list` prints them; observed: the document holds the object {single}"),
             listing_fix,
             "input-shape-invalid",
         )
@@ -194,11 +194,11 @@ fn warnings_check_holds_each_warning_to_the_declaration_rules() {
     write("numbered.json", &numbered);
     let (status, stdout, stderr) = case.run(&["warnings", "check", "numbered.json"]);
     assert_eq!((status, stdout.as_str()), (FAILURE, ""), "{stderr}");
-    let place = "functionality 1 (wisent-errors.telemetry.consent)'s warning 1's \"hazard\"";
+    let place = format!("functionality 1 ({CONSENT})'s warning 1's \"hazard\"");
     assert_eq!(
         stderr,
         refusal_of(
-            "check",
+            names::CHECK,
             &format!("reading the warnings listing numbered.json: {place} is not a text; observed: {place} holds the number 7"),
             listing_fix,
             "input-shape-invalid",
@@ -221,7 +221,7 @@ fn warnings_check_holds_each_warning_to_the_declaration_rules() {
     write("broken.json", &broken);
     let (status, stdout, stderr) = case.run(&["warnings", "check", "broken.json"]);
     assert_eq!((status, stdout.as_str()), (FAILURE, ""), "{stderr}");
-    let operation = "operation wisent-errors.telemetry.consent";
+    let operation = format!("operation {CONSENT}");
     let problems = [
         format!("(1) {operation}: warning queue-dropped: hazard \"scary\" is not one of irreversible, overwrites, cuts-off-access, exposes-secret, external-change, costs-money; pick the loss the caller cannot take back"),
         format!("(2) {operation}: warning queue-dropped: `safeguard` is empty; write what keeps a way back, done before confirming"),
@@ -231,7 +231,7 @@ fn warnings_check_holds_each_warning_to_the_declaration_rules() {
     assert_eq!(
         stderr,
         refusal_of(
-            "check",
+            names::CHECK,
             &format!("holding the warnings broken.json declares to the declaration rules: 4 problem(s) in the declarations: {}; observed: 2 warning(s) of 1 functionality(ies) read", problems.join(" ")),
             "change each declaration as its problem says, in the product's code, then print the listing again with `<product> warnings list`",
             "warnings-invalid",

@@ -1,4 +1,4 @@
-//! `wisent-errors --product <file> telemetry failure|command|help`: what a
+//! `--product <file> telemetry failure|command|help`: what a
 //! product reports as its commands end, queued under the consent the user
 //! gave, and the frustration signals only the reporter can count (a repeat
 //! in a row, a usage loop, help asked after a failure).
@@ -18,7 +18,7 @@
 //!   and its loop; `telemetry help` with its refusal and the signal it
 //!   counts only under usage.
 //! - Rule 9: every refusal, exit status and event property here was read
-//!   from live runs of `wisent-errors` built from this tree (2026-11-21
+//!   from live runs of the library command built from this tree (2026-11-21
 //!   18:43, features cli-output, telemetry and diagnosis), probed by hand
 //!   with `env -i`, HOME and TMPDIR under target/probe (`telemetry failure
 //!   … panic`, `telemetry command … x 10`, the failure queued before and
@@ -29,6 +29,7 @@
 use dane::{json, Value};
 
 use crate::{refusal, Case, USAGE};
+use crate::names::{ARGUMENTS, BUILD, LIBRARY_PROGRAM};
 
 const POINT: &str = "example-product.pairs.import";
 
@@ -41,22 +42,22 @@ const CODES: &str = "config, auth, not_found, rate_limit, unanswered, infra_down
 #[test]
 fn telemetry_failure_queues_the_failure_and_counts_a_repeat_in_a_row() {
     let mut case = Case::new("failure");
-    let usage = "wisent-errors --product <file> telemetry failure <failure-point> <code> [--detail <text>] [--remedy <text>] [--impact <text>] [--cause-id <id>]";
+    let usage = format!("{LIBRARY_PROGRAM} --product <file> telemetry failure <failure-point> <code> [--detail <text>] [--remedy <text>] [--impact <text>] [--cause-id <id>]");
 
     case.run(&["telemetry", "failure", POINT]).refused(USAGE, &refusal(
-        &format!("reading the operands of `wisent-errors telemetry failure`: the command takes a failure point and a code and was given 1; observed: its operands were [\"{POINT}\"]"),
+        &format!("reading the operands of `{LIBRARY_PROGRAM} telemetry failure`: the command takes a failure point and a code and was given 1; observed: its operands were [\"{POINT}\"]"),
         &format!("give a failure point and a code, as in `{usage}`"),
-        "wisent_errors.command.arguments", "operand-missing", "command",
+        ARGUMENTS, "operand-missing", "command",
     ));
     case.run(&["telemetry", "failure", POINT, "missing"]).refused(USAGE, &refusal(
         &format!("reading the code of the failure at {POINT}: \"missing\" is not a code of the fleet's vocabulary; observed: the codes are {CODES}"),
         &format!("name one of {CODES}; catalogue/codes.json says what each one means"),
-        "wisent_errors.command.arguments", "code-unknown", "command",
+        ARGUMENTS, "code-unknown", "command",
     ));
     case.run(&["telemetry", "failure", "example-product..import", "not_found"]).refused(USAGE, &refusal(
         "building the failure envelope of service example-product: segment 2 of the failure point \"example-product..import\" is empty: two dots stand together, or a dot opens or ends it; observed: segments [\"example-product\",\"\",\"import\"]",
         "drop the extra dot, so every segment between dots holds a name, as 'example-product.import'; on an error path build it with Failure::or_fallback",
-        "wisent_errors.envelope.build", "failure-point-segment-empty", "envelope",
+        BUILD, "failure-point-segment-empty", "envelope",
     ));
 
     // Before the user answers nothing is queued and nothing is kept.
@@ -115,7 +116,7 @@ fn telemetry_failure_queues_the_failure_and_counts_a_repeat_in_a_row() {
 #[test]
 fn telemetry_command_queues_usage_and_counts_a_usage_loop() {
     let mut case = Case::new("command");
-    let usage = "wisent-errors --product <file> telemetry command <name> <exit-status> <duration-ms>";
+    let usage = format!("{LIBRARY_PROGRAM} --product <file> telemetry command <name> <exit-status> <duration-ms>");
 
     for (operands, what, value) in [
         (["pairs import", "two", "3"], "the exit status", "two"),
@@ -124,9 +125,9 @@ fn telemetry_command_queues_usage_and_counts_a_usage_loop() {
         let mut words = vec!["telemetry", "command"];
         words.extend(operands);
         case.run(&words).refused(USAGE, &refusal(
-            &format!("reading {what} for `wisent-errors telemetry command`: \"{value}\" is not a whole number; observed: its operands were {}", dane::to_string(&operands).expect("the operands as JSON")),
+            &format!("reading {what} for `{LIBRARY_PROGRAM} telemetry command`: \"{value}\" is not a whole number; observed: its operands were {}", dane::to_string(&operands).expect("the operands as JSON")),
             &format!("give {what} as a whole number, as in `{usage}`"),
-            "wisent_errors.command.arguments", "number-invalid", "command",
+            ARGUMENTS, "number-invalid", "command",
         ));
     }
     assert!(!case.state.exists(), "a refused command line keeps nothing");
@@ -171,9 +172,9 @@ fn telemetry_help_after_a_failure_is_counted_under_usage() {
     let mut case = Case::new("help");
 
     case.run(&["telemetry", "help"]).refused(USAGE, &refusal(
-        "reading the operands of `wisent-errors telemetry help`: the command takes the command help was asked about and was given none; observed: its operands were []",
-        "give the command help was asked about, as in `wisent-errors --product <file> telemetry help <command>`",
-        "wisent_errors.command.arguments", "operand-missing", "command",
+        &format!("reading the operands of `{LIBRARY_PROGRAM} telemetry help`: the command takes the command help was asked about and was given none; observed: its operands were []"),
+        &format!("give the command help was asked about, as in `{LIBRARY_PROGRAM} --product <file> telemetry help <command>`"),
+        ARGUMENTS, "operand-missing", "command",
     ));
 
     case.run(&["telemetry", "level", "usage"]).succeeded();

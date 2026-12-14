@@ -63,7 +63,7 @@ pub static COMMAND_ARGUMENTS_OPTION_UNKNOWN: Cause = Cause {
     cause: "{quoted_option} is not an option the command takes",
     observed: "its options are {options}",
     remedy: "drop {quoted_option}, or write in its place an option the command takes, as in `{usage}`",
-    test: "tests/telemetry/main.rs::the_command_line_says_which_word_it_cannot_read",
+    test: "tests/telemetry/main.rs::doctor_refuses_an_unknown_option",
 };
 
 pub static COMMAND_ARGUMENTS_OPTION_VALUE_MISSING: Cause = Cause {
@@ -75,7 +75,7 @@ pub static COMMAND_ARGUMENTS_OPTION_VALUE_MISSING: Cause = Cause {
     cause: "the option takes a value and is the last word of the command line",
     observed: "the arguments were {quoted_arguments}",
     remedy: "give its value right after it, as in `{option} {placeholder}`",
-    test: "tests/telemetry/main.rs::the_command_line_says_which_word_it_cannot_read",
+    test: "tests/telemetry/main.rs::telemetry_status_validates_the_product_file",
 };
 
 pub static COMMAND_ARGUMENTS_NUMBER_INVALID: Cause = Cause {
@@ -121,7 +121,7 @@ pub static COMMAND_PRODUCT_PRODUCT_UNNAMED: Cause = Cause {
     cause: "the command speaks for a product and no --product names the product's file",
     observed: "the arguments were {quoted_arguments}",
     remedy: "name the product's file before the command, as in `wisent-errors --product product.json {command}`: a JSON object with its id, app_id and version",
-    test: "tests/telemetry/main.rs::the_command_line_says_which_word_it_cannot_read",
+    test: "tests/telemetry/main.rs::telemetry_status_validates_the_product_file",
 };
 
 pub static COMMAND_PRODUCT_PRODUCT_FIELD_INVALID: Cause = Cause {
@@ -133,7 +133,7 @@ pub static COMMAND_PRODUCT_PRODUCT_FIELD_INVALID: Cause = Cause {
     cause: "its {field} is not {wanted}",
     observed: "{field} holds {found}",
     remedy: "write {field} in {path} as {wanted}, as in {example}",
-    test: "tests/telemetry/main.rs::the_command_line_says_which_word_it_cannot_read",
+    test: "tests/telemetry/main.rs::telemetry_status_validates_the_product_file",
 };
 
 pub static COMMAND_PRODUCT: Operation = Operation {

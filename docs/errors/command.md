@@ -63,7 +63,7 @@ Started through: `wisent-errors <command>`. Uses: none.
 - **Observed state shown:** its options are {options}
 - **Fix:** drop {quoted_option}, or write in its place an option the command takes, as in `{usage}`
 - **Class:** `usage`, exit 2
-- **Test:** Rust `tests/telemetry/main.rs::the_command_line_says_which_word_it_cannot_read`
+- **Test:** Rust `tests/telemetry/main.rs::doctor_refuses_an_unknown_option`
 
 <a id="wisent_errors-command-arguments-option-value-missing"></a>
 
@@ -74,7 +74,7 @@ Started through: `wisent-errors <command>`. Uses: none.
 - **Observed state shown:** the arguments were {quoted_arguments}
 - **Fix:** give its value right after it, as in `{option} {placeholder}`
 - **Class:** `usage`, exit 2
-- **Test:** Rust `tests/telemetry/main.rs::the_command_line_says_which_word_it_cannot_read`
+- **Test:** Rust `tests/telemetry/main.rs::telemetry_status_validates_the_product_file`
 
 <a id="wisent_errors-command-arguments-number-invalid"></a>
 
@@ -113,7 +113,7 @@ Started through: `wisent-errors --product <file> <command>`. Uses: `wisent_error
 - **Observed state shown:** the arguments were {quoted_arguments}
 - **Fix:** name the product's file before the command, as in `wisent-errors --product product.json {command}`: a JSON object with its id, app_id and version
 - **Class:** `usage`, exit 2
-- **Test:** Rust `tests/telemetry/main.rs::the_command_line_says_which_word_it_cannot_read`
+- **Test:** Rust `tests/telemetry/main.rs::telemetry_status_validates_the_product_file`
 
 <a id="wisent_errors-command-product-product-field-invalid"></a>
 
@@ -124,7 +124,7 @@ Started through: `wisent-errors --product <file> <command>`. Uses: `wisent_error
 - **Observed state shown:** {field} holds {found}
 - **Fix:** write {field} in {path} as {wanted}, as in {example}
 - **Class:** `config`, exit 1
-- **Test:** Rust `tests/telemetry/main.rs::the_command_line_says_which_word_it_cannot_read`
+- **Test:** Rust `tests/telemetry/main.rs::telemetry_status_validates_the_product_file`
 
 ## `wisent_errors.command.check`
 

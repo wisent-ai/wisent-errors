@@ -70,7 +70,7 @@ pub const COMMANDS: &[Spec] = &[
         product: false,
         usage: "wisent-errors doctor check <errors-list.json> <doctor.json>",
     },
-    Spec { words: &["errors", "list"], operands: 0, wanted: NONE, options: &[], product: false, usage: "wisent-errors errors list" },
+    Spec { words: &["errors", "list"], operands: 0, wanted: NONE, options: &[("--json", false)], product: false, usage: "wisent-errors errors list [--json]" },
     Spec { words: &["errors", "page"], operands: 0, wanted: NONE, options: &[], product: false, usage: "wisent-errors errors page" },
     Spec { words: &["warnings", "list"], operands: 0, wanted: NONE, options: &[], product: false, usage: "wisent-errors warnings list" },
     Spec { words: &["warnings", "page"], operands: 0, wanted: NONE, options: &[], product: false, usage: "wisent-errors warnings page" },
@@ -140,6 +140,7 @@ pub fn read(arguments: Vec<String>) -> Result<Line, ExitCode> {
     let quoted_arguments = quoted(&arguments);
     let mut product = None;
     let mut text = false;
+    let mut leading_json = None;
     let mut rest: Vec<&str> = Vec::new();
     let mut words = arguments.iter();
     while let Some(word) = words.next() {
@@ -155,6 +156,9 @@ pub fn read(arguments: Vec<String>) -> Result<Line, ExitCode> {
                 }
             },
             "--text" => text = true,
+            // Catalogue discovery spells the command's JSON flag before
+            // its words. Validate it against the same options as a trailing flag.
+            "--json" if rest.is_empty() => leading_json = Some("--json"),
             other => rest.push(other),
         }
     }
@@ -188,7 +192,7 @@ pub fn read(arguments: Vec<String>) -> Result<Line, ExitCode> {
     let command = spec.words.join(" ");
     let mut operands = Vec::new();
     let mut options = Vec::new();
-    let mut after = rest[spec.words.len()..].iter();
+    let mut after = leading_json.iter().chain(&rest[spec.words.len()..]);
     while let Some(word) = after.next() {
         if !word.starts_with("--") {
             operands.push((*word).to_owned());

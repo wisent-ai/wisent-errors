@@ -42,6 +42,22 @@ impl Declared {
         self.cause.exit_code(failure_exit)
     }
 
+    /// The six-field JSON refusal a command or API returns to a caller.
+    /// `failure_exit` is the product's failure status, as for `exit_code`.
+    pub fn to_json(&self, failure_exit: i32) -> String {
+        use crate::render::escape;
+        let values = self.values();
+        format!(
+            "{{\"cause\":{},\"code\":{},\"exit\":{},\"retryable\":{},\"sentence\":{},\"fix\":{}}}",
+            escape(self.cause.id),
+            escape(self.cause.code.as_str()),
+            self.exit_code(failure_exit),
+            !self.cause.usage && self.cause.code.retryable(),
+            escape(&self.cause.sentence(&values)),
+            escape(&self.cause.fix(&values)),
+        )
+    }
+
     /// The cause's full id, `<functionality>.<cause>`, as `errors show`
     /// names it: the first of `operations` that declares it, else its bare id.
     pub fn code(&self, operations: &[&Operation]) -> String {

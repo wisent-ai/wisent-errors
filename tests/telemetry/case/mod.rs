@@ -61,7 +61,7 @@ pub struct Case {
     /// The case's own directory, where the command runs.
     pub root: PathBuf,
     pub home: PathBuf,
-    /// `WISENT_TELEMETRY_HOME`: where the product's telemetry is kept.
+    /// `names::TELEMETRY_HOME`: where the product's telemetry is kept.
     pub state: PathBuf,
     /// The file `--product` names.
     pub product: PathBuf,
@@ -75,7 +75,7 @@ pub struct Case {
 impl Case {
     /// A case whose product file names `app` as the app id.
     pub fn for_app(name: &'static str, app: &str) -> Self {
-        let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        let root = PathBuf::from(env!("KOMPILATOR_TARGET_TMPDIR"))
             .join("telemetry")
             .join(format!("{name}-{}", std::process::id()));
         match std::fs::remove_dir_all(&root) {
@@ -108,14 +108,14 @@ impl Case {
     }
 
     /// Stop giving the command `variable` even where the case gives it by
-    /// default (HOME, XDG_STATE_HOME, WISENT_TELEMETRY_HOME), as a product
+    /// default (HOME, XDG_STATE_HOME, names::TELEMETRY_HOME), as a product
     /// started from a bare environment runs.
     pub fn withhold(&mut self, variable: &'static str) {
         self.unset(variable);
         self.withheld.push(variable);
     }
 
-    /// Run `wisent-errors --product <the case's file> <words>`.
+    /// Run the library command for the case's product.
     pub fn run(&mut self, words: &[&str]) -> Ran {
         let product = self.product.display().to_string();
         let mut all = vec!["--product", product.as_str()];
@@ -123,7 +123,7 @@ impl Case {
         self.bare(&all)
     }
 
-    /// Run `wisent-errors <words>`, naming no product.
+    /// Run the library command, naming no product.
     pub fn bare(&mut self, words: &[&str]) -> Ran {
         let mut command = Command::new(crate::own_bin!(wisent-errors));
         command
@@ -136,7 +136,7 @@ impl Case {
             .env("XDG_CACHE_HOME", self.home.join(".cache"))
             .env("XDG_DATA_HOME", self.home.join(".local/share"))
             .env("TMPDIR", self.root.join("tmp"))
-            .env("WISENT_TELEMETRY_HOME", &self.state);
+            .env(names::TELEMETRY_HOME, &self.state);
         if let Some(zone) = std::env::var_os("TZ") {
             command.env("TZ", zone);
         }
@@ -146,11 +146,11 @@ impl Case {
         for variable in &self.withheld {
             command.env_remove(variable);
         }
-        let output = command.output().expect("the wisent-errors command starts");
+        let output = command.output().expect("the library command starts");
         let ran = Ran {
             status: match output.status.code() {
                 Some(status) => status,
-                None => panic!("wisent-errors {words:?} ended without a status: {:?}", output.status),
+                None => panic!("{LIBRARY_PROGRAM} {words:?} ended without a status: {:?}", output.status),
             },
             stdout: String::from_utf8(output.stdout).expect("the command prints UTF-8"),
             stderr: String::from_utf8(output.stderr).expect("the command says UTF-8"),

@@ -11,7 +11,7 @@ service on the other side is `wisent-customer-support`
 ```rust
 use wisent_errors::telemetry::{Product, Report, Telemetry};
 
-let telemetry = Telemetry::new(Product { id: "ster", app_id: "ster-cli", version: env!("CARGO_PKG_VERSION") });
+let telemetry = Telemetry::new(Product { id: "ster", app_id: "ster-cli", version: env!("KOMPILATOR_PKG_VERSION") });
 let filed = telemetry.file_report(&Report {
     subject: Some("pairs import fails"),
     description: "ster pairs import stops on a file that opens fine",

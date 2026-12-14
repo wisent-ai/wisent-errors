@@ -6,10 +6,11 @@ use super::*;
 /// The real collector the delivery cases send to; without it they are
 /// blocked, never passed.
 pub fn collector() -> String {
-    match std::env::var("WISENT_TELEMETRY_TEST_COLLECTOR") {
+    const COLLECTOR: &str = concat!(crate::library_prefix!(), "TELEMETRY_TEST_COLLECTOR");
+    match std::env::var(COLLECTOR) {
         Ok(address) => address,
         Err(error) => panic!(
-            "blocked: WISENT_TELEMETRY_TEST_COLLECTOR names no collector ({error}); set it to a real app collector, \
+            "blocked: {COLLECTOR} names no collector ({error}); set it to a real app collector, \
              https://<collector host>/api/analytics/mobile/collect: these cases run against the real one"
         ),
     }

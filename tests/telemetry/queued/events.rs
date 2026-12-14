@@ -1,5 +1,5 @@
-//! `wisent-errors telemetry events`, the declaration of every event the
-//! reporter can send, and `wisent-errors --product <file> telemetry show`,
+//! `telemetry events`, the declaration of every event the
+//! reporter can send, and `--product <file> telemetry show`,
 //! the queue as it will be sent: every queued event is one the declaration
 //! lists, carrying exactly the properties it declares, so the list a
 //! product's privacy page shows is what is sent.
@@ -15,7 +15,7 @@
 //!   commands a product reports through, in the store of the case, never
 //!   written by hand. No case calls the library.
 //! - Rule 5: what `show` prints is held to the event files on disk:
-//!   `Case::queued` (main.rs) lists `<WISENT_TELEMETRY_HOME>/queue/*.json`
+//!   `Case::queued` lists `queue/*.json` under the case's telemetry home
 //!   with `std::fs::read_dir` and parses each file, so the comparison is
 //!   of the store on disk against stdout, read back after each step. A
 //!   refused `show` prints nothing, exits with the cause's status, says the
@@ -23,7 +23,7 @@
 //!   file as it was; `events` writes nothing.
 //! - Rule 9: the `events` document, every event's properties and every
 //!   refusal but the two of a damaged and an unreadable queued event were
-//!   read from live runs of `wisent-errors` built from this tree
+//!   read from live runs of the library command built from this tree
 //!   (2026-11-21 18:43, features cli-output, telemetry and diagnosis),
 //!   probed by hand with `env -i`, HOME and TMPDIR under target/probe, and
 //!   that build's run of this target passed. Those two are causes
@@ -42,6 +42,7 @@ use std::os::unix::fs::PermissionsExt;
 use dane::{json, Value};
 
 use crate::{cause, refusal, Case, FAILURE, PRODUCT, USAGE};
+use crate::names::{ARGUMENTS, LIBRARY_PROGRAM, STORE};
 
 /// `telemetry events` needs no product and writes nothing; an operand is
 /// more than it reads.
@@ -87,9 +88,9 @@ fn telemetry_events_lists_every_event_a_product_can_send() {
     assert!(!case.state.exists(), "events writes nothing: {}", case.state.display());
 
     case.bare(&["telemetry", "events", "failure"]).refused(USAGE, &refusal(
-        "reading the operands of `wisent-errors telemetry events`: the command takes no operand, and \"failure\" is more than it reads; observed: its operands were [\"failure\"]",
-        "drop \"failure\", or quote an operand that holds spaces as one word, as in `wisent-errors telemetry events`",
-        "wisent_errors.command.arguments", "operand-extra", "command",
+        &format!("reading the operands of `{LIBRARY_PROGRAM} telemetry events`: the command takes no operand, and \"failure\" is more than it reads; observed: its operands were [\"failure\"]"),
+        &format!("drop \"failure\", or quote an operand that holds spaces as one word, as in `{LIBRARY_PROGRAM} telemetry events`"),
+        ARGUMENTS, "operand-extra", "command",
     ));
     assert!(!case.state.exists(), "a refused events writes nothing");
 }
@@ -144,9 +145,9 @@ fn telemetry_show_prints_the_queue_each_event_as_declared() {
     assert_eq!(seen, all, "every declared event was produced by this case");
 
     case.run(&["telemetry", "show", "--all"]).refused(USAGE, &refusal(
-        "reading the options of `wisent-errors telemetry show`: \"--all\" is not an option the command takes; observed: its options are none",
-        "drop \"--all\", or write in its place an option the command takes, as in `wisent-errors --product <file> telemetry show`",
-        "wisent_errors.command.arguments", "option-unknown", "command",
+        &format!("reading the options of `{LIBRARY_PROGRAM} telemetry show`: \"--all\" is not an option the command takes; observed: its options are none"),
+        &format!("drop \"--all\", or write in its place an option the command takes, as in `{LIBRARY_PROGRAM} --product <file> telemetry show`"),
+        ARGUMENTS, "option-unknown", "command",
     ));
 
     // A queued event cut short, as a crash mid-write of another program leaves it.
@@ -157,7 +158,7 @@ fn telemetry_show_prints_the_queue_each_event_as_declared() {
     case.run(&["telemetry", "show"]).refused(FAILURE, &[
         format!("Error: reading a queued event from {path}: the file is not an event telemetry queued: {decoder}; observed: the file holds 1 bytes"),
         format!("fix: remove {path}: the event it held is lost, as nothing in {PRODUCT} queues it again, and the events beside it are sent as they were"),
-        cause("wisent-errors.telemetry.store", "queued-event-unreadable", "telemetry"),
+        cause(STORE, "queued-event-unreadable", "telemetry"),
     ]);
     assert_eq!(std::fs::read_to_string(&damaged).expect("the damaged event"), "{", "show leaves it as it was");
 
@@ -171,7 +172,7 @@ fn telemetry_show_prints_the_queue_each_event_as_declared() {
     ran.refused(FAILURE, &[
         format!("Error: reading a queued event from {path}: the operating system refused the read, so the event it holds was never looked at; observed: {path} is a file of 1 bytes; the operating system answered {denied}"),
         format!("fix: let the user running {PRODUCT} read it (chmod u+r {path}) so the event is sent; or remove {path}, and the event it held is lost, as nothing in {PRODUCT} queues it again"),
-        cause("wisent-errors.telemetry.store", "queued-event-read-refused", "telemetry"),
+        cause(STORE, "queued-event-read-refused", "telemetry"),
     ]);
     assert_eq!(std::fs::read_to_string(&damaged).expect("the damaged event"), "{");
 }

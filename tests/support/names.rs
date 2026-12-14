@@ -10,7 +10,7 @@
 //! kind at run time, `crate::own_program!()` and its kind where the compiler
 //! joins literals (`concat!`), and `crate::own_bin!()` for the program's path.
 //! No test writes a product's name, names the product's own crate or hands
-//! the compiler a name (`env!("CARGO_BIN_EXE_<program>")`): a rename
+//! the compiler a name (`env!("KOMPILATOR_BIN_EXE_<program>")`): a rename
 //! re-renders this one file and reaches every test.
 #![allow(dead_code)]
 
@@ -280,10 +280,10 @@ macro_rules! product_weles_unit_label { () => { "com.wisent.weles" }; }
 #[macro_export]
 macro_rules! own_bin {
     () => {
-        env!("CARGO_BIN_EXE_stado")
+        env!("KOMPILATOR_BIN_EXE_stado")
     };
     (wisent-errors) => {
-        env!("CARGO_BIN_EXE_wisent-errors")
+        env!("KOMPILATOR_BIN_EXE_wisent-errors")
     };
 }
 
@@ -295,11 +295,66 @@ macro_rules! own_bin {
 /// The library crate this repository ships, whose API its tests drive.
 pub use wisent_errors as library;
 /// The id the library's own functionalities start with (`<id>.<area>.<step>`).
-pub const LIBRARY_ID: &str = "wisent_errors";
+pub const LIBRARY_ID: &str = crate::library_id!();
 /// The id the library's telemetry and support functionalities start with.
-pub const TELEMETRY_ID: &str = "wisent-errors";
+pub const TELEMETRY_ID: &str = crate::library_program!();
 /// The library's own program, as its usage lines name it.
-pub const LIBRARY_PROGRAM: &str = "wisent-errors";
+pub const LIBRARY_PROGRAM: &str = crate::library_program!();
+
+#[macro_export]
+macro_rules! library_id {
+    () => { "wisent_errors" };
+}
+
+#[macro_export]
+macro_rules! library_program {
+    () => { "wisent-errors" };
+}
+
+// OWNER_REPOSITORY is the authority's, not the library's.
+pub const LIBRARY_OWNER_REPOSITORY: &str = concat!("wisent-ai/", crate::library_program!());
+pub fn library_doc(page: &str) -> String {
+    format!("https://github.com/{LIBRARY_OWNER_REPOSITORY}/blob/main/docs/{page}.md")
+}
+
+pub fn cause_line(operation: &str, cause: &str, page: &str) -> String {
+    let docs = library_doc(&format!("errors/{page}"));
+    let anchor = operation.replace('.', "-");
+    format!("cause: {operation}.{cause}; {docs}#{anchor}-{cause}")
+}
+
+pub const ARGUMENTS: &str = concat!(crate::library_id!(), ".command.arguments");
+pub const PRODUCT_FILE: &str = concat!(crate::library_id!(), ".command.product");
+pub const CHECK: &str = concat!(crate::library_id!(), ".command.check");
+pub const READ_JSON: &str = concat!(crate::library_id!(), ".cli_output.read_json");
+pub const PRINT: &str = concat!(crate::library_id!(), ".cli_output.print");
+pub const DIAGNOSE: &str = concat!(crate::library_id!(), ".cli_output.diagnose");
+pub const BUILD: &str = concat!(crate::library_id!(), ".envelope.build");
+pub const CONSENT: &str = concat!(crate::library_program!(), ".telemetry.consent");
+pub const RECORD: &str = concat!(crate::library_program!(), ".telemetry.record");
+pub const STORE: &str = concat!(crate::library_program!(), ".telemetry.store");
+pub const DELIVER: &str = concat!(crate::library_program!(), ".telemetry.deliver");
+pub const EXPORT: &str = concat!(crate::library_program!(), ".telemetry.export");
+pub const REPORT: &str = concat!(crate::library_program!(), ".support.report");
+pub const STATUS: &str = concat!(crate::library_program!(), ".support.status");
+pub const EXCHANGE: &str = concat!(crate::library_program!(), ".support.exchange");
+
+pub const TELEMETRY_HOME: &str = concat!(crate::library_prefix!(), "TELEMETRY_HOME");
+pub const COLLECTOR_URL: &str = concat!(crate::library_prefix!(), "TELEMETRY_COLLECTOR_URL");
+pub const SUPPORT_URL: &str = concat!(crate::library_prefix!(), "SUPPORT_URL");
+pub const PUBLIC_COLLECTOR: &str = "https://telemetry.wisent.com/api/analytics/mobile/collect";
+pub const PUBLIC_SUPPORT: &str = "https://support.wisent.com/v1/public/reports";
+pub const INVALID_COLLECTOR: &str = "http://collector.example.invalid/api/analytics/mobile/collect";
+pub const INVALID_SUPPORT: &str = "http://support.example.invalid/v1/public/reports";
+
+/// The sample product in the command-line guide, not the library itself.
+pub const EXAMPLE_PRODUCT: &str = "example-product";
+pub const EXAMPLE_APP: &str = "example-product-cli";
+
+pub fn queue_warning_doc() -> String {
+    format!("{}#{}-warning-queue-dropped", library_doc("command-line"), CONSENT.replace('.', "-"))
+}
+
 /// The prefix of the environment variables the library reads.
 pub const LIBRARY_PREFIX: &str = crate::library_prefix!();
 

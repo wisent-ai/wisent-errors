@@ -48,6 +48,10 @@ placeholder `values` leaves out, for a refusal whose values no test knows.
 
 ## A refusal held to its cause (Rust)
 
+`wisent_errors::Declared::to_json(failure_exit)` serializes a raised refusal
+into the six fields below. Use the program's ordinary failure status for
+`failure_exit`; usage and retryable causes use their own status.
+
 `declared_causes(bin)` runs `<bin> --json errors list` once per test process,
 with nothing of the test's environment but `PATH=/usr/bin:/bin` and a home of
 its own, and answers every cause it lists. `listed(&listing)` reads a listing

@@ -21,6 +21,7 @@ From `asked` to `placed` when a telemetry command finds where its files are kept
 From `placed` to `written` when telemetry keeps a file (consent, a queued event, a report's key): written whole beside the file and renamed over it.
 - outcome `written`: the file holds the new value whole; a reader sees the old file or the new one, never part of either; cause `success`; test `tests/telemetry/consent.rs::telemetry_level_keeps_the_answer_and_asks_before_dropping_waiting_events`
 - outcome `store-unwritable`: the directory or the file could not be written (no room, no permission, a read-only volume), with what the system said; the file is left as it was and no partial write beside it; cause `store-unwritable`; test `tests/telemetry/consent.rs::telemetry_level_keeps_the_answer_and_asks_before_dropping_waiting_events`
+- outcome `store-path-blocked`: a file blocks a directory on the way to the store; the refusal names the obstruction and how to move the store elsewhere; cause `store-path-blocked`; test `tests/diagnosis/main.rs::doctor_tries_every_functionality_and_says_what_failed_and_its_fix`
 - outcome `file-in-place`: a directory stands where the file goes, so nothing is written; cause `file-is-directory`; test `tests/telemetry/consent.rs::telemetry_level_keeps_the_answer_and_asks_before_dropping_waiting_events`
 - outcome `swift-temporary-left`: the Swift package's process dies inside Foundation's atomic write and leaves Foundation's temporary file, which this package does not remove; cause `missing`; test `debt`
 

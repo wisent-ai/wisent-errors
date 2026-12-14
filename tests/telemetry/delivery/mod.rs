@@ -1,4 +1,4 @@
-//! `wisent-errors --product <file> telemetry flush`: what the real app
+//! `--product <file> telemetry flush`: what the real app
 //! collector accepts leaves the queue, every way a flush can stop is said
 //! whole and leaves the events waiting on disk, and an address or a
 //! background flush that cannot be used is refused before anything is
@@ -44,9 +44,10 @@ fn queue_one(case: &mut Case) -> String {
 
 /// The app the collector's MOBILE_ANALYTICS_APPS_JSON declares for these
 /// cases, read once.
-static DECLARED_APP: LazyLock<String> = LazyLock::new(|| match std::env::var("WISENT_TELEMETRY_TEST_APP_ID") {
+const APP_ID: &str = concat!(crate::library_prefix!(), "TELEMETRY_TEST_APP_ID");
+static DECLARED_APP: LazyLock<String> = LazyLock::new(|| match std::env::var(APP_ID) {
     Ok(app) => app,
-    Err(error) => panic!("blocked: WISENT_TELEMETRY_TEST_APP_ID is not set ({error}); set it to an app the collector's MOBILE_ANALYTICS_APPS_JSON declares"),
+    Err(error) => panic!("blocked: {APP_ID} is not set ({error}); set it to an app the collector's MOBILE_ANALYTICS_APPS_JSON declares"),
 });
 
 /// What a flush that stopped with one event still waiting says it observed.

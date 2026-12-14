@@ -19,6 +19,7 @@ use dane::{json, Value};
 
 use super::{delivery, queue_one, stopped, ONE_WAITS};
 use crate::{cause, discard_address, refusal, Case, FAILURE, PRODUCT, RETRY, SUCCESS};
+use crate::names::{COLLECTOR_URL, DELIVER, INVALID_COLLECTOR, LIBRARY_PROGRAM, PUBLIC_COLLECTOR};
 
 /// The collector's path on the discard port, where nothing listens.
 fn nothing_listens() -> String {
@@ -28,7 +29,7 @@ fn nothing_listens() -> String {
 fn an_unreachable_collector_keeps_the_events() {
     let mut case = Case::new("unreachable");
     let address = nothing_listens();
-    case.set("WISENT_TELEMETRY_COLLECTOR_URL", address.as_str());
+    case.set(COLLECTOR_URL, address.as_str());
 
     // Unanswered, nothing is queued, so nothing is tried.
     let skipped = case.run(&["telemetry", "flush"]).succeeded();
@@ -52,7 +53,7 @@ fn an_unreachable_collector_keeps_the_events() {
         ONE_WAITS,
         &[
             "fix: nothing to do: the events are sent on the next flush once the network or the collector is back".to_owned(),
-            cause("wisent-errors.telemetry.deliver", "collector-unreachable", "telemetry"),
+            cause(DELIVER, "collector-unreachable", "telemetry"),
         ],
     );
     assert!(why.contains("Connection refused"), "the transport's own words: {why}");
@@ -66,7 +67,7 @@ fn an_unreachable_collector_keeps_the_events() {
 /// has one, so both read the same zone.
 fn the_last_delivery_says_when_in_local_time_with_its_offset() {
     let mut case = Case::new("delivery-moment");
-    case.set("WISENT_TELEMETRY_COLLECTOR_URL", nothing_listens());
+    case.set(COLLECTOR_URL, nothing_listens());
     queue_one(&mut case);
     let ran = case.run(&["telemetry", "flush"]);
     assert_eq!(ran.status, RETRY, "{:?}", ran.said());
@@ -81,19 +82,18 @@ fn the_last_delivery_says_when_in_local_time_with_its_offset() {
 
 fn a_plain_http_collector_is_refused_by_name() {
     let mut case = Case::new("plain-http");
-    let address = "http://collector.example.invalid/api/analytics/mobile/collect";
-    case.set("WISENT_TELEMETRY_COLLECTOR_URL", address);
+    case.set(COLLECTOR_URL, INVALID_COLLECTOR);
     queue_one(&mut case);
     let queued = case.queued();
     let ran = case.run(&["telemetry", "flush"]);
-    let sentence = format!("reading the collector address from WISENT_TELEMETRY_COLLECTOR_URL: a collector address must be https://, or http:// on a loopback host; observed: WISENT_TELEMETRY_COLLECTOR_URL holds {address}");
+    let sentence = format!("reading the collector address from {COLLECTOR_URL}: a collector address must be https://, or http:// on a loopback host; observed: {COLLECTOR_URL} holds {INVALID_COLLECTOR}");
     stopped(
         &case,
         &ran,
         FAILURE,
         &sentence,
         "",
-        &refusal(&sentence, "set WISENT_TELEMETRY_COLLECTOR_URL to the https:// address of the telemetry collector, or unset it", "wisent-errors.telemetry.deliver", "collector-invalid", "telemetry")[1..],
+        &refusal(&sentence, &format!("set {COLLECTOR_URL} to the https:// address of the telemetry collector, or unset it"), DELIVER, "collector-invalid", "telemetry")[1..],
     );
     assert_eq!(delivery(&case)["stopped"]["error_code"], "config");
     assert_eq!(case.queued(), queued, "nothing was sent");
@@ -105,12 +105,12 @@ fn without_an_address_the_public_collector_is_named() {
     let status = case.run(&["telemetry", "status"]).succeeded();
     assert_eq!(
         (&status["collector"], &status["collector_source"]),
-        (&json!("https://telemetry.wisent.com/api/analytics/mobile/collect"), &json!("wisent-errors"))
+        (&json!(PUBLIC_COLLECTOR), &json!(LIBRARY_PROGRAM))
     );
     let own = "https://collector.example.com/api/analytics/mobile/collect";
-    case.set("WISENT_TELEMETRY_COLLECTOR_URL", own);
+    case.set(COLLECTOR_URL, own);
     let status = case.run(&["telemetry", "status"]).succeeded();
-    assert_eq!((&status["collector"], &status["collector_source"]), (&json!(own), &json!("WISENT_TELEMETRY_COLLECTOR_URL")));
+    assert_eq!((&status["collector"], &status["collector_source"]), (&json!(own), &json!(COLLECTOR_URL)));
     assert!(!case.state.exists(), "status sends nothing and keeps nothing");
 }
 
@@ -119,7 +119,7 @@ fn without_an_address_the_public_collector_is_named() {
 /// as telemetry says its own failures, and the command goes on.
 fn a_flush_that_cannot_start_is_named() {
     let mut case = Case::new("unstarted-flush");
-    case.set("WISENT_TELEMETRY_COLLECTOR_URL", nothing_listens());
+    case.set(COLLECTOR_URL, nothing_listens());
     case.run(&["telemetry", "level", "errors"]).succeeded();
     let missing = case.root.join("no-such-program");
     let program = missing.display().to_string();
@@ -132,7 +132,7 @@ fn a_flush_that_cannot_start_is_named() {
     let status = case.run(&["telemetry", "failure", "example-product.pairs.import", "not_found"]).ended(
         SUCCESS,
         &[format!(
-            "wisent-errors: telemetry: starting {program} to send the queued events: the process could not be started: {why}{ONE_WAITS}; fix: run `{PRODUCT} telemetry flush` yourself; the events wait until it runs"
+            "{LIBRARY_PROGRAM}: telemetry: starting {program} to send the queued events: the process could not be started: {why}{ONE_WAITS}; fix: run `{PRODUCT} telemetry flush` yourself; the events wait until it runs"
         )],
     );
     assert_eq!(status["queued"], 1);

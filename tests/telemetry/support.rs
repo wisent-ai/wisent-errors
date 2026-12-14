@@ -61,11 +61,9 @@ mod status;
 
 use dane::{json, Value};
 
-use crate::names::{LIBRARY_ID, TELEMETRY_ID};
+use crate::names::{INVALID_SUPPORT, LIBRARY_ID, SUPPORT_URL, TELEMETRY_ID};
 use crate::{between, cause, discard_address, elsewhere, refusal, Case, FAILURE, PRODUCT, RETRY, USAGE};
 
-/// The library's variable naming the support service a report is filed at.
-const SUPPORT_URL: &str = concat!(crate::library_prefix!(), "SUPPORT_URL");
 /// The library's test variables naming a real support service and its agent's token.
 const SUPPORT_TEST_URL: &str = concat!(crate::library_prefix!(), "SUPPORT_TEST_URL");
 const SUPPORT_TEST_AGENT_TOKEN: &str = concat!(crate::library_prefix!(), "SUPPORT_TEST_AGENT_TOKEN");
@@ -133,7 +131,7 @@ fn support_report_refuses_what_it_cannot_file_before_anything_is_kept() {
     ));
     assert!(!case.state.exists(), "nothing is kept for a report refused by its words");
 
-    let address = "http://support.example.invalid/v1/public/reports";
+    let address = INVALID_SUPPORT;
     case.set(SUPPORT_URL, address);
     case.run(&["support", "report", "--description", "something failed"]).refused(FAILURE, &refusal(
         &format!("reading the support address from {SUPPORT_URL}: a support address must be https://, or http:// on a loopback host; observed: {SUPPORT_URL} holds {address}"),
