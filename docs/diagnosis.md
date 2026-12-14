@@ -52,13 +52,13 @@ declares and refuses each problem as
 `kompilator test --package-dir rust --features cli-output,telemetry,diagnosis --test diagnosis`
 runs `wisent-errors --product <file> doctor` and `doctor --json`
 ([command-line.md](command-line.md)) as a process, with its environment
-cleared and a home of the case's own under `CARGO_TARGET_TMPDIR`: everything
+cleared and a home of the case's own under `KOMPILATOR_TARGET_TMPDIR`: everything
 working, a damaged consent file and a collector and a support address it
 refuses, and a telemetry directory below a file, each finding compared whole
-and the store read back after each run. The diagnosis's refusal of a probe
-that fails without saying why (`probe-failure-unexplained`) is listed in
-tests/untested-causes.json: every probe of the command raises a declared
-cause, so only a product's own probe code can meet it. The same target runs
+and the store read back after each run. `doctor check` accepts a failed
+probe if it says what failed and what fixes it. A finding with `state`
+`fails` that omits `detail`, `remedy` or both is refused as
+`probe-failure-unexplained`. The same target runs
 `wisent-errors doctor check` over the command's own `errors list --json` and
 `doctor --json` (`doctor_check_holds_the_findings_to_the_errors_list`): the
 two agreeing, a missing operand, an absent file, a document of the wrong

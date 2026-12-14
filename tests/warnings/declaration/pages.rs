@@ -13,11 +13,11 @@ pub(crate) fn warnings_list_links_each_warning_to_its_page_entry() {
     let consequence = "nothing sends them afterwards and nothing brings them back, so the failures they record never reach the maintainers of {product}";
     let safeguard = "keep them with `{product} telemetry export <file>`, which writes them as they would have been sent, or send them first with `{product} telemetry flush`";
     let test = "tests/telemetry/consent.rs::telemetry_level_keeps_the_answer_and_asks_before_dropping_waiting_events";
-    let doc = format!("{PAGE}#wisent-errors-telemetry-consent-warning-queue-dropped");
+    let doc = names::queue_warning_doc();
     assert_eq!(
         listed,
         json!([{
-            "operation": "wisent-errors.telemetry.consent",
+            "operation": CONSENT,
             "entries": ["<product> telemetry on|off", "Telemetry::ask", "Telemetry::set_level"],
             "summary": "keep the level of telemetry the user chose",
             "warnings": [{
@@ -43,7 +43,7 @@ pub(crate) fn warnings_list_links_each_warning_to_its_page_entry() {
             "[0].entries[0]: <product> telemetry on|off".to_owned(),
             "[0].entries[1]: Telemetry::ask".to_owned(),
             "[0].entries[2]: Telemetry::set_level".to_owned(),
-            "[0].operation: wisent-errors.telemetry.consent".to_owned(),
+            format!("[0].operation: {CONSENT}"),
             "[0].summary: keep the level of telemetry the user chose".to_owned(),
             format!("{prefix}.confirm: rerun with --yes"),
             format!("{prefix}.consequence: {consequence}"),
@@ -63,8 +63,8 @@ pub(crate) fn warnings_list_links_each_warning_to_its_page_entry() {
     assert_eq!(
         stderr,
         refusal(
-            "reading the operands of `wisent-errors warnings list`: the command takes no operand, and \"consent\" is more than it reads; observed: its operands were [\"consent\"]",
-            "drop \"consent\", or quote an operand that holds spaces as one word, as in `wisent-errors warnings list`",
+            &format!("reading the operands of `{LIBRARY_PROGRAM} warnings list`: the command takes no operand, and \"consent\" is more than it reads; observed: its operands were [\"consent\"]"),
+            &format!("drop \"consent\", or quote an operand that holds spaces as one word, as in `{LIBRARY_PROGRAM} warnings list`"),
             "operand-extra",
         )
     );
@@ -77,15 +77,11 @@ pub(crate) fn warnings_page_prints_the_section_the_command_line_page_holds() {
     let case = Case::new("page");
     let (status, stdout, stderr) = case.run(&["warnings", "page"]);
     assert_eq!((status, stderr.as_str()), (SUCCESS, ""), "{stdout}");
-    let page = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../docs/command-line.md");
+    let page = PathBuf::from(env!("KOMPILATOR_MANIFEST_DIR")).join("../docs/command-line.md");
     let written = std::fs::read_to_string(&page).expect("docs/command-line.md");
-    let section = stdout.strip_suffix('\n').expect("the page ends its last line");
-    assert!(section.starts_with("## `wisent-errors.telemetry.consent`\n"), "{section}");
-    assert!(
-        section.contains("\n<a id=\"wisent-errors-telemetry-consent-warning-queue-dropped\"></a>\n"),
-        "the entry the listing links to is anchored: {section}"
-    );
-    assert!(written.contains(section), "{} holds the section the command prints:\n{section}", page.display());
+    let (_, warnings) = written.split_once("\n## Warnings\n\n").expect("the warnings heading");
+    let (section, _) = warnings.split_once("\nAn unconfirmed `telemetry off`").expect("the explanation after the declarations");
+    assert_eq!(stdout, section, "the complete declarations on {}", page.display());
     assert_eq!(case.entries(), fresh(), "the page writes nothing");
 
     let (status, stdout, stderr) = case.run(&["warnings", "page", "--json"]);
@@ -93,8 +89,8 @@ pub(crate) fn warnings_page_prints_the_section_the_command_line_page_holds() {
     assert_eq!(
         stderr,
         refusal(
-            "reading the options of `wisent-errors warnings page`: \"--json\" is not an option the command takes; observed: its options are none",
-            "drop \"--json\", or write in its place an option the command takes, as in `wisent-errors warnings page`",
+            &format!("reading the options of `{LIBRARY_PROGRAM} warnings page`: \"--json\" is not an option the command takes; observed: its options are none"),
+            &format!("drop \"--json\", or write in its place an option the command takes, as in `{LIBRARY_PROGRAM} warnings page`"),
             "option-unknown",
         )
     );

@@ -1,11 +1,11 @@
-//! `wisent-errors --product <file> telemetry level <off|errors|usage>` (and
+//! `--product <file> telemetry level <off|errors|usage>` (and
 //! its spellings `telemetry on`, the errors level, and `telemetry off`): the
 //! user's answer kept in `consent.json`, and what the command refuses.
 //!
 //!   kompilator test --package-dir rust --features cli-output,telemetry,diagnosis --test telemetry consent::
 //!
 //! - Rule 4: the command line runs as a process (`Case::bare` in main.rs
-//!   starts `crate::own_bin!(wisent-errors)` with `Command`). The one
+//!   starts `crate::library_bin!()` with `Command`). The one
 //!   event `telemetry off` would drop is queued by `telemetry failure`,
 //!   which is not a stand-in: it is the command a product written in any
 //!   language runs to report the failure it met (docs/command-line.md),
@@ -23,23 +23,14 @@
 //!   telemetry directory under a file, and no variable naming a directory
 //!   at all. Writing goes through a sibling renamed over the file, so a
 //!   reader never meets a half-written one and no concurrent writer can
-//!   leave one; a permission error on the directory is the same
-//!   `store-unwritable` the directory under a file provokes.
-//! - Rule 9: every sentence and status was read from live runs of
-//!   `wisent-errors` built from this tree (features cli-output, telemetry
-//!   and diagnosis), probed by hand with `env -i`, HOME and TMPDIR under
-//!   target/, and that build's run of this target passed. Two of them
-//!   (`file-is-directory`, `home-unset`) are causes earlier probes found
-//!   missing, when a directory in the consent file's place was said as
-//!   `store-unwritable` and no home as "make (none) writable"; they were
-//!   probed by hand again once the build carried them: a directory where
-//!   `consent.json` goes, and `telemetry level usage` with none of
-//!   `WISENT_TELEMETRY_HOME`, `XDG_STATE_HOME` and `HOME` set, each
-//!   answered exit 1 with the sentence below.
+//!   leave one. A permission error on a read-only directory and a file
+//!   blocking the path are distinct failures with different remedies.
 
 use dane::json;
 
 use crate::{refusal, Case, FAILURE, PRODUCT, USAGE};
+use crate::names::{queue_warning_doc, ARGUMENTS, CONSENT, LIBRARY_PROGRAM, STORE, TELEMETRY_HOME};
+use std::os::unix::fs::PermissionsExt;
 
 /// Queue one failure through the command, as a product reports one.
 fn queue_failure(case: &mut Case) {
@@ -54,14 +45,14 @@ fn telemetry_level_keeps_the_answer_and_asks_before_dropping_waiting_events() {
     let mut case = Case::new("consent");
 
     case.run(&["telemetry", "level"]).refused(USAGE, &refusal(
-        "reading the operands of `wisent-errors telemetry level`: the command takes one level: off, errors or usage and was given none; observed: its operands were []",
-        "give one level: off, errors or usage, as in `wisent-errors --product <file> telemetry level <off|errors|usage> [--yes]`",
-        "wisent_errors.command.arguments", "operand-missing", "command",
+        &format!("reading the operands of `{LIBRARY_PROGRAM} telemetry level`: the command takes one level: off, errors or usage and was given none; observed: its operands were []"),
+        &format!("give one level: off, errors or usage, as in `{LIBRARY_PROGRAM} --product <file> telemetry level <off|errors|usage> [--yes]`"),
+        ARGUMENTS, "operand-missing", "command",
     ));
     case.run(&["telemetry", "level", "everything"]).refused(USAGE, &refusal(
         "setting the telemetry level to everything: telemetry knows the levels off, errors and usage; observed: got everything",
         "name one of off, errors or usage",
-        "wisent-errors.telemetry.consent", "level-unknown", "telemetry",
+        CONSENT, "level-unknown", "telemetry",
     ));
     assert!(!case.state.exists(), "a refused level keeps nothing: {}", case.state.display());
 
@@ -81,7 +72,7 @@ fn telemetry_level_keeps_the_answer_and_asks_before_dropping_waiting_events() {
             "Warning: turning telemetry off removes the 1 event(s) waiting in {}; nothing sends them afterwards and nothing brings them back, so the failures they record never reach the maintainers of {PRODUCT}; nothing was done. Before confirming: keep them with `{PRODUCT} telemetry export <file>`, which writes them as they would have been sent, or send them first with `{PRODUCT} telemetry flush`. To go ahead: rerun with --yes",
             queue.display()
         ),
-        "warning: wisent-errors.telemetry.consent.queue-dropped; https://github.com/wisent-ai/wisent-errors/blob/main/docs/command-line.md#wisent-errors-telemetry-consent-warning-queue-dropped".to_owned(),
+        format!("warning: {CONSENT}.queue-dropped; {}", queue_warning_doc()),
     ];
     for words in [&["telemetry", "off"][..], &["telemetry", "level", "off"][..]] {
         case.run(words).refused(USAGE, &warned);
@@ -114,8 +105,8 @@ fn telemetry_level_keeps_the_answer_and_asks_before_dropping_waiting_events() {
     std::fs::create_dir(&consent).expect("a directory in its place");
     case.run(&["telemetry", "level", "usage"]).refused(FAILURE, &refusal(
         &format!("keeping the telemetry consent in {path}: a directory stands where telemetry keeps that file, so the file cannot be written there; observed: {path} is a directory", path = consent.display()),
-        &format!("move the directory {} out of the way, and telemetry writes the file there again; or name another telemetry directory with WISENT_TELEMETRY_HOME", consent.display()),
-        "wisent-errors.telemetry.store", "file-is-directory", "telemetry",
+        &format!("move the directory {} out of the way, and telemetry writes the file there again; or name another telemetry directory with {TELEMETRY_HOME}", consent.display()),
+        STORE, "file-is-directory", "telemetry",
     ));
     assert!(consent.is_dir(), "the directory is left in place");
     assert_eq!(std::fs::read_dir(&consent).expect("the directory lists").count(), 0, "nothing was written into it");
@@ -125,30 +116,44 @@ fn telemetry_level_keeps_the_answer_and_asks_before_dropping_waiting_events() {
     assert_eq!(case.run(&["telemetry", "level", "usage"]).succeeded()["level"], "usage");
     assert_eq!(case.json("consent.json")["level"], "usage");
 
+    // A directory the user cannot write is distinct from a blocked path.
+    let readonly = case.root.join("readonly");
+    std::fs::create_dir(&readonly).expect("the store directory");
+    std::fs::set_permissions(&readonly, std::fs::Permissions::from_mode(0o500)).expect("withdraw write access");
+    case.set(TELEMETRY_HOME, &readonly);
+    let denied = std::fs::File::create(readonly.join("probe")).expect_err("no write access");
+    let refused = case.run(&["telemetry", "level", "errors"]);
+    std::fs::set_permissions(&readonly, std::fs::Permissions::from_mode(0o700)).expect("restore write access");
+    refused.refused(FAILURE, &refusal(
+        &format!("keeping the telemetry consent in {}: the telemetry directory could not be written: {denied}; observed: directory {}", readonly.join("consent.json").display(), readonly.display()),
+        &format!("make {} writable by this user, or name a writable one with {TELEMETRY_HOME}", readonly.display()),
+        STORE, "store-unwritable", "telemetry",
+    ));
+    assert_eq!(std::fs::read_dir(&readonly).expect("the store").count(), 0);
+
     // A telemetry directory below a file cannot be made: the answer is refused
     // naming where it would have been kept.
     let blocker = case.root.join("a-file");
     std::fs::write(&blocker, "not a directory").expect("the blocking file");
     let home = blocker.join("telemetry");
-    case.set("WISENT_TELEMETRY_HOME", &home);
+    case.set(TELEMETRY_HOME, &home);
     let os = std::fs::create_dir_all(&home).expect_err("a directory under a file cannot be made").to_string();
     case.run(&["telemetry", "level", "errors"]).refused(FAILURE, &refusal(
-        &format!("keeping the telemetry consent in {}: the telemetry directory could not be written: {os}; observed: directory {}", home.join("consent.json").display(), home.display()),
-        &format!("make {} writable by this user, or name a writable one with WISENT_TELEMETRY_HOME", home.display()),
-        "wisent-errors.telemetry.store", "store-unwritable", "telemetry",
+        &format!("accessing the telemetry consent at {}: a file stands where telemetry needs a directory; observed: {} is not a directory; the operating system answered {os}", home.join("consent.json").display(), blocker.display()),
+        &format!("move {} aside and create a directory there, or set {TELEMETRY_HOME} to a writable directory", blocker.display()),
+        STORE, "store-path-blocked", "telemetry",
     ));
     assert_eq!(std::fs::read_to_string(&blocker).expect("the blocking file"), "not a directory");
     assert!(!home.exists(), "nothing was written below the file");
 
-    // Started with none of WISENT_TELEMETRY_HOME, XDG_STATE_HOME and HOME,
-    // telemetry has no directory: refused saying which variables it reads.
-    for variable in ["WISENT_TELEMETRY_HOME", "XDG_STATE_HOME", "HOME"] {
+    // With no directory, the refusal says which variables telemetry reads.
+    for variable in [TELEMETRY_HOME, "XDG_STATE_HOME", "HOME"] {
         case.withhold(variable);
     }
     case.run(&["telemetry", "level", "errors"]).refused(FAILURE, &refusal(
-        &format!("finding where to keep the telemetry consent: telemetry keeps its files in WISENT_TELEMETRY_HOME, else under XDG_STATE_HOME, else under HOME, and none of the three is set; observed: WISENT_TELEMETRY_HOME, XDG_STATE_HOME and HOME are all unset in the environment {PRODUCT} ran with"),
-        &format!("run {PRODUCT} with HOME set to the user's home directory, or name the directory telemetry keeps its files in with WISENT_TELEMETRY_HOME"),
-        "wisent-errors.telemetry.store", "home-unset", "telemetry",
+        &format!("finding where to keep the telemetry consent: telemetry keeps its files in {TELEMETRY_HOME}, else under XDG_STATE_HOME, else under HOME, and none of the three is set; observed: {TELEMETRY_HOME}, XDG_STATE_HOME and HOME are all unset in the environment {PRODUCT} ran with"),
+        &format!("run {PRODUCT} with HOME set to the user's home directory, or name the directory telemetry keeps its files in with {TELEMETRY_HOME}"),
+        STORE, "home-unset", "telemetry",
     ));
     assert_eq!(case.json("consent.json")["level"], "usage", "the answer kept before is left as it was");
 }

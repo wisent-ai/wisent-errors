@@ -6,6 +6,7 @@
 use std::process::ExitCode;
 
 use wisent_errors::failures as own;
+use wisent_errors::{Cause, Declared};
 
 use crate::say;
 
@@ -70,7 +71,7 @@ pub const COMMANDS: &[Spec] = &[
         product: false,
         usage: "wisent-errors doctor check <errors-list.json> <doctor.json>",
     },
-    Spec { words: &["errors", "list"], operands: 0, wanted: NONE, options: &[], product: false, usage: "wisent-errors errors list" },
+    Spec { words: &["errors", "list"], operands: 0, wanted: NONE, options: &[("--json", false)], product: false, usage: "wisent-errors errors list [--json]" },
     Spec { words: &["errors", "page"], operands: 0, wanted: NONE, options: &[], product: false, usage: "wisent-errors errors page" },
     Spec { words: &["warnings", "list"], operands: 0, wanted: NONE, options: &[], product: false, usage: "wisent-errors warnings list" },
     Spec { words: &["warnings", "page"], operands: 0, wanted: NONE, options: &[], product: false, usage: "wisent-errors warnings page" },
@@ -138,8 +139,24 @@ fn commands() -> String {
 /// read and answer the status to exit with.
 pub fn read(arguments: Vec<String>) -> Result<Line, ExitCode> {
     let quoted_arguments = quoted(&arguments);
+    // A caller starting with --json needs a machine-readable answer even
+    // when the command or one of its options cannot be read.
+    let json = arguments.first().is_some_and(|word| word == "--json");
+    let refuse = |cause: &'static Cause, values: &[(&'static str, &str)]| {
+        if !json {
+            return say::refuse(&own::COMMAND_ARGUMENTS, cause, values);
+        }
+        let refusal = Declared::new(cause, values);
+        let printed = say::print_text(&refusal.to_json(say::EXIT_FAILURE));
+        if printed == ExitCode::SUCCESS {
+            say::exit(refusal.exit_code(say::EXIT_FAILURE))
+        } else {
+            printed
+        }
+    };
     let mut product = None;
     let mut text = false;
+    let mut leading_json = None;
     let mut rest: Vec<&str> = Vec::new();
     let mut words = arguments.iter();
     while let Some(word) = words.next() {
@@ -147,14 +164,16 @@ pub fn read(arguments: Vec<String>) -> Result<Line, ExitCode> {
             "--product" => match words.next() {
                 Some(file) => product = Some(file.clone()),
                 None => {
-                    return Err(say::refuse(
-                        &own::COMMAND_ARGUMENTS,
+                    return Err(refuse(
                         &own::COMMAND_ARGUMENTS_OPTION_VALUE_MISSING,
                         &[("option", "--product"), ("quoted_arguments", &quoted_arguments), ("placeholder", "<file>")],
                     ))
                 }
             },
             "--text" => text = true,
+            // Catalogue discovery spells the command's JSON flag before
+            // its words. Validate it against the same options as a trailing flag.
+            "--json" if rest.is_empty() => leading_json = Some("--json"),
             other => rest.push(other),
         }
     }
@@ -168,8 +187,7 @@ pub fn read(arguments: Vec<String>) -> Result<Line, ExitCode> {
     else {
         let commands = commands();
         let Some(first) = named.first() else {
-            return Err(say::refuse(
-                &own::COMMAND_ARGUMENTS,
+            return Err(refuse(
                 &own::COMMAND_ARGUMENTS_COMMAND_ABSENT,
                 &[("quoted_arguments", &quoted_arguments), ("commands", &commands)],
             ));
@@ -179,8 +197,7 @@ pub fn read(arguments: Vec<String>) -> Result<Line, ExitCode> {
             true => named.iter().take(2).copied().collect(),
             false => vec![*first],
         };
-        return Err(say::refuse(
-            &own::COMMAND_ARGUMENTS,
+        return Err(refuse(
             &own::COMMAND_ARGUMENTS_COMMAND_UNKNOWN,
             &[("quoted_command", &quoted(&tried.join(" "))), ("commands", &commands)],
         ));
@@ -188,7 +205,7 @@ pub fn read(arguments: Vec<String>) -> Result<Line, ExitCode> {
     let command = spec.words.join(" ");
     let mut operands = Vec::new();
     let mut options = Vec::new();
-    let mut after = rest[spec.words.len()..].iter();
+    let mut after = leading_json.iter().chain(&rest[spec.words.len()..]);
     while let Some(word) = after.next() {
         if !word.starts_with("--") {
             operands.push((*word).to_owned());
@@ -200,8 +217,7 @@ pub fn read(arguments: Vec<String>) -> Result<Line, ExitCode> {
                 true => "none".to_owned(),
                 false => listed.join(", "),
             };
-            return Err(say::refuse(
-                &own::COMMAND_ARGUMENTS,
+            return Err(refuse(
                 &own::COMMAND_ARGUMENTS_OPTION_UNKNOWN,
                 &[("command", &command), ("quoted_option", &quoted(*word)), ("options", &options), ("usage", spec.usage)],
             ));
@@ -213,8 +229,7 @@ pub fn read(arguments: Vec<String>) -> Result<Line, ExitCode> {
         match after.next() {
             Some(value) => options.push((option, Some((*value).to_owned()))),
             None => {
-                return Err(say::refuse(
-                    &own::COMMAND_ARGUMENTS,
+                return Err(refuse(
                     &own::COMMAND_ARGUMENTS_OPTION_VALUE_MISSING,
                     &[("option", option), ("quoted_arguments", &quoted_arguments), ("placeholder", "<text>")],
                 ))
@@ -227,15 +242,13 @@ pub fn read(arguments: Vec<String>) -> Result<Line, ExitCode> {
             0 => "none".to_owned(),
             count => count.to_string(),
         };
-        return Err(say::refuse(
-            &own::COMMAND_ARGUMENTS,
+        return Err(refuse(
             &own::COMMAND_ARGUMENTS_OPERAND_MISSING,
             &[("command", &command), ("wanted", spec.wanted), ("given", &given), ("quoted_operands", &quoted_operands), ("usage", spec.usage)],
         ));
     }
     if let Some(extra) = operands.get(spec.operands) {
-        return Err(say::refuse(
-            &own::COMMAND_ARGUMENTS,
+        return Err(refuse(
             &own::COMMAND_ARGUMENTS_OPERAND_EXTRA,
             &[("command", &command), ("wanted", spec.wanted), ("quoted_extra", &quoted(extra)), ("quoted_operands", &quoted_operands), ("usage", spec.usage)],
         ));

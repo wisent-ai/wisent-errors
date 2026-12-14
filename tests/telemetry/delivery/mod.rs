@@ -1,4 +1,4 @@
-//! `wisent-errors --product <file> telemetry flush`: what the real app
+//! `--product <file> telemetry flush`: what the real app
 //! collector accepts leaves the queue, every way a flush can stop is said
 //! whole and leaves the events waiting on disk, and an address or a
 //! background flush that cannot be used is refused before anything is
@@ -18,7 +18,8 @@ use std::sync::LazyLock;
 
 use dane::{json, Value};
 
-use crate::{between, Case, Ran};
+use crate::names::DELIVER;
+use crate::{refusal, Case, Ran};
 
 /// `delivery.json`, the outcome of the last flush as `telemetry status` reads it.
 fn delivery(case: &Case) -> Value {
@@ -44,30 +45,20 @@ fn queue_one(case: &mut Case) -> String {
 
 /// The app the collector's MOBILE_ANALYTICS_APPS_JSON declares for these
 /// cases, read once.
-static DECLARED_APP: LazyLock<String> = LazyLock::new(|| match std::env::var("WISENT_TELEMETRY_TEST_APP_ID") {
+const APP_ID: &str = concat!(crate::library_prefix!(), "TELEMETRY_TEST_APP_ID");
+static DECLARED_APP: LazyLock<String> = LazyLock::new(|| match std::env::var(APP_ID) {
     Ok(app) => app,
-    Err(error) => panic!("blocked: WISENT_TELEMETRY_TEST_APP_ID is not set ({error}); set it to an app the collector's MOBILE_ANALYTICS_APPS_JSON declares"),
+    Err(error) => panic!("blocked: {APP_ID} is not set ({error}); set it to an app the collector's MOBILE_ANALYTICS_APPS_JSON declares"),
 });
 
 /// What a flush that stopped with one event still waiting says it observed.
 const ONE_WAITS: &str = "; observed: 1 event(s) stay queued";
 
-/// A flush that stopped with the one event it was given still queued: it
-/// printed so, exited with `status` and said a refusal whose first line is
-/// `prefix`, the words of the collector or the transport, then
-/// `suffix`, followed by exactly `rest`. The middle part, which it
-/// returns, is read only as part; `delivery.json` keeps the same refusal.
-fn stopped(case: &Case, ran: &Ran, status: i32, prefix: &str, suffix: &str, rest: &[String]) -> String {
-    let said = ran.said();
-    assert_eq!((ran.status, said.len()), (status, rest.len() + 1), "{said:?}");
-    assert_eq!(&said[1..], rest, "{said:?}");
-    let detail = between(&said[0], "Error: ", "");
-    let middle = between(detail, prefix, suffix).to_owned();
-    let remedy = rest[0].strip_prefix("fix: ").expect("the fix line");
-    let printed = ran.json();
-    assert_eq!((&printed["sent"], &printed["remaining"], &printed["skipped"]), (&json!(0), &json!(1), &Value::Null), "{printed}");
-    assert_eq!((&printed["stopped"]["detail"], &printed["stopped"]["remedy"]), (&json!(detail), &json!(remedy)), "{printed}");
-    let kept = delivery(case);
-    assert_eq!(kept["stopped"], printed["stopped"], "delivery.json keeps the refusal");
-    middle
+/// A stopped flush must say the same complete refusal on stderr, in the
+/// printed document and in the record that `telemetry status` reads.
+fn stopped(case: &Case, ran: &Ran, status: i32, sentence: &str, fix: &str, cause: &str, code: &str) {
+    let printed = ran.ended(status, &refusal(sentence, fix, DELIVER, cause, "telemetry"));
+    let failure = json!({ "error_code": code, "detail": sentence, "remedy": fix });
+    assert_eq!(printed, json!({ "sent": 0, "remaining": 1, "stopped": failure, "skipped": null }));
+    assert_eq!(delivery(case)["stopped"], failure, "delivery.json keeps the refusal");
 }

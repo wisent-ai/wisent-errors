@@ -1,7 +1,7 @@
 // swift-tools-version:5.9
 //
 // A package manifest at the repository root so a SwiftPM dependency resolves,
-// beside the Cargo workspace and the npm manifest that exist for the same reason.
+// beside the kompilator plan (pakiety.json) and the npm manifest that exist for the same reason.
 // Two native clients hold their own copies of this envelope -- oko-desktop and
 // wisent-ios -- and neither can adopt a package it cannot name.
 

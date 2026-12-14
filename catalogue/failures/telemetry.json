@@ -86,7 +86,7 @@
           "cause": "the collector failed on its own side, HTTP {status}: {answer}",
           "observed": "{queued} event(s) stay queued",
           "remedy": "nothing on this machine is to fix: the events are sent again on the next flush; a collector that keeps failing is reported with `{product} support report`, or from an app's Help → Report a Problem",
-          "tests": {"rust": "tests/telemetry/delivery/reached.rs::telemetry_delivery_failing_keeps_the_events_with_the_collectors_own_failure", "swift": "tests/telemetry/swift/ReachedDeliveryTests.swift::test_telemetry_flush_keeps_the_events_a_collector_failing_on_its_side_did_not_take"}
+          "tests": {"rust": "tests/telemetry/delivery/reached.rs::telemetry_delivery_reached_refuses_what_it_cannot_do_and_does_the_rest", "swift": "tests/telemetry/swift/ReachedDeliveryTests.swift::test_telemetry_flush_keeps_the_events_a_collector_failing_on_its_side_did_not_take"}
         },
         {
           "id": "collector-unreachable",
@@ -166,6 +166,16 @@
           "observed": "directory {directory}",
           "remedy": "make {directory} writable by this user, or name a writable one with WISENT_TELEMETRY_HOME",
           "tests": {"rust": "tests/telemetry/consent.rs::telemetry_level_keeps_the_answer_and_asks_before_dropping_waiting_events", "swift": "tests/telemetry/swift/ConsentAndStoreTests.swift::test_telemetry_set_keeps_the_answer_the_app_and_the_command_line_share"}
+        },
+        {
+          "id": "store-path-blocked",
+          "code": "config",
+          "usage": false,
+          "failed": "accessing {what} at {path}",
+          "cause": "a file stands where telemetry needs a directory",
+          "observed": "{blocker} is not a directory; the operating system answered {error}",
+          "remedy": "move {blocker} aside and create a directory there, or set WISENT_TELEMETRY_HOME to a writable directory",
+          "tests": {"rust": "tests/diagnosis/main.rs::doctor_tries_every_functionality_and_says_what_failed_and_its_fix"}
         },
         {
           "id": "home-unset",

@@ -11,7 +11,7 @@ service on the other side is `wisent-customer-support`
 ```rust
 use wisent_errors::telemetry::{Product, Report, Telemetry};
 
-let telemetry = Telemetry::new(Product { id: "ster", app_id: "ster-cli", version: env!("CARGO_PKG_VERSION") });
+let telemetry = Telemetry::new(Product { id: "ster", app_id: "ster-cli", version: env!("KOMPILATOR_PKG_VERSION") });
 let filed = telemetry.file_report(&Report {
     subject: Some("pairs import fails"),
     description: "ster pairs import stops on a file that opens fine",
@@ -96,8 +96,11 @@ support report|status` ([command-line.md](command-line.md)) as a process, and
 support report|status` ([swift-reporter.md](guides/swift-reporter.md#the-command-line-wisent-errors-swift))
 the same way, run the cases against a real
 `wisent-customer-support` named by `WISENT_SUPPORT_TEST_URL`; a case without
-it fails naming the variable. The
-agent lists tickets and replies through its API with
+it fails naming the variable. For Rust also set `WISENT_SUPPORT_TEST_RELEASE`
+to the deployed service's version (its `--version`) or release id. Its HTTP
+API does not report that version. The case records it with the service URL
+and the version of the CLI under test.
+The agent lists tickets and replies through its API with
 `WISENT_SUPPORT_TEST_AGENT_TOKEN`, the support-agent token the service holds
 under its own grant (`SUPPORT_AGENT_TOKEN`), whose role carries the `reply`
 capability; the service token is refused a reply with 403

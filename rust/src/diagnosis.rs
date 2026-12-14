@@ -12,7 +12,7 @@
 use dane::{json, Value};
 
 use crate::failures as own;
-use crate::{Failure, Operation};
+use crate::{Declared, Failure, Operation};
 
 /// How one functionality is tried.
 pub enum Probe {
@@ -86,25 +86,42 @@ pub fn diagnose(checks: &[Check]) -> Vec<Finding> {
         .collect()
 }
 
-/// The probe's failure when it says what failed and what fixes it, or the
-/// diagnosis's declared refusal of one that does not.
-fn failed(operation: &Operation, failure: Failure) -> Failed {
-    let missing = match (&failure.detail, &failure.remedy) {
-        (Some(detail), Some(remedy)) => {
-            let (detail, remedy) = (detail.clone(), remedy.clone());
-            return Failed { failure, detail, remedy };
-        }
+/// A failing probe must say both what failed and what fixes it, whether
+/// the diagnosis just ran it or a product supplied its findings as JSON.
+pub fn explanation<'a>(
+    operation: &str,
+    failure_point: &str,
+    code: &str,
+    detail: Option<&'a str>,
+    remedy: Option<&'a str>,
+) -> Result<(&'a str, &'a str), Declared> {
+    let missing = match (detail, remedy) {
+        (Some(detail), Some(remedy)) => return Ok((detail, remedy)),
         (None, Some(_)) => "no detail",
         (Some(_), None) => "no remedy",
         (None, None) => "neither a detail nor a remedy",
     };
-    let cause = &own::CLI_OUTPUT_DIAGNOSE_PROBE_FAILURE_UNEXPLAINED;
-    let values = [
-        ("operation", operation.id),
-        ("missing", missing),
-        ("failure_point", failure.failure_point.as_str()),
-        ("code", failure.code.as_str()),
-    ];
+    Err(Declared::new(
+        &own::CLI_OUTPUT_DIAGNOSE_PROBE_FAILURE_UNEXPLAINED,
+        &[("operation", operation), ("missing", missing), ("failure_point", failure_point), ("code", code)],
+    ))
+}
+
+/// The probe's failure when it says what failed and what fixes it, or the
+/// diagnosis's declared refusal of one that does not.
+fn failed(operation: &Operation, failure: Failure) -> Failed {
+    let refused = match explanation(
+        operation.id,
+        &failure.failure_point,
+        failure.code.as_str(),
+        failure.detail.as_deref(),
+        failure.remedy.as_deref(),
+    ) {
+        Ok((detail, remedy)) => return Failed { detail: detail.to_owned(), remedy: remedy.to_owned(), failure },
+        Err(refused) => refused,
+    };
+    let cause = refused.cause;
+    let values = refused.values();
     Failed {
         detail: cause.sentence(&values),
         remedy: cause.fix(&values),

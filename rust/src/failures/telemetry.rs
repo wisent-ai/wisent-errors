@@ -93,7 +93,7 @@ pub static TELEMETRY_DELIVER_COLLECTOR_FAILED: Cause = Cause {
     cause: "the collector failed on its own side, HTTP {status}: {answer}",
     observed: "{queued} event(s) stay queued",
     remedy: "nothing on this machine is to fix: the events are sent again on the next flush; a collector that keeps failing is reported with `{product} support report`, or from an app's Help → Report a Problem",
-    test: "tests/telemetry/delivery/reached.rs::telemetry_delivery_failing_keeps_the_events_with_the_collectors_own_failure",
+    test: "tests/telemetry/delivery/reached.rs::telemetry_delivery_reached_refuses_what_it_cannot_do_and_does_the_rest",
 };
 
 pub static TELEMETRY_DELIVER_COLLECTOR_UNREACHABLE: Cause = Cause {
@@ -184,6 +184,18 @@ pub static TELEMETRY_STORE_STORE_UNWRITABLE: Cause = Cause {
     observed: "directory {directory}",
     remedy: "make {directory} writable by this user, or name a writable one with WISENT_TELEMETRY_HOME",
     test: "tests/telemetry/consent.rs::telemetry_level_keeps_the_answer_and_asks_before_dropping_waiting_events",
+};
+
+pub static TELEMETRY_STORE_STORE_PATH_BLOCKED: Cause = Cause {
+    id: "store-path-blocked",
+    code: Code::Config,
+    usage: false,
+    exit: None,
+    failed: "accessing {what} at {path}",
+    cause: "a file stands where telemetry needs a directory",
+    observed: "{blocker} is not a directory; the operating system answered {error}",
+    remedy: "move {blocker} aside and create a directory there, or set WISENT_TELEMETRY_HOME to a writable directory",
+    test: "tests/diagnosis/main.rs::doctor_tries_every_functionality_and_says_what_failed_and_its_fix",
 };
 
 pub static TELEMETRY_STORE_HOME_UNSET: Cause = Cause {
@@ -288,7 +300,7 @@ pub static TELEMETRY_STORE: Operation = Operation {
     uses: &[],
     summary: "keep the files telemetry writes (the consent, the installation id, the queue, the last delivery, the keys of support reports) and read them back",
     docs: "https://github.com/wisent-ai/wisent-errors/blob/main/docs/errors/telemetry.md",
-    causes: &[&TELEMETRY_STORE_STORE_UNWRITABLE, &TELEMETRY_STORE_HOME_UNSET, &TELEMETRY_STORE_FILE_IS_DIRECTORY, &TELEMETRY_STORE_FILE_UNREADABLE, &TELEMETRY_STORE_SUPPORT_KEY_UNREADABLE, &TELEMETRY_STORE_SUPPORT_KEY_READ_REFUSED, &TELEMETRY_STORE_QUEUED_EVENT_UNREADABLE, &TELEMETRY_STORE_QUEUED_EVENT_READ_REFUSED, &TELEMETRY_STORE_FILE_READ_REFUSED],
+    causes: &[&TELEMETRY_STORE_STORE_UNWRITABLE, &TELEMETRY_STORE_STORE_PATH_BLOCKED, &TELEMETRY_STORE_HOME_UNSET, &TELEMETRY_STORE_FILE_IS_DIRECTORY, &TELEMETRY_STORE_FILE_UNREADABLE, &TELEMETRY_STORE_SUPPORT_KEY_UNREADABLE, &TELEMETRY_STORE_SUPPORT_KEY_READ_REFUSED, &TELEMETRY_STORE_QUEUED_EVENT_UNREADABLE, &TELEMETRY_STORE_QUEUED_EVENT_READ_REFUSED, &TELEMETRY_STORE_FILE_READ_REFUSED],
     warnings: &[],
 };
 

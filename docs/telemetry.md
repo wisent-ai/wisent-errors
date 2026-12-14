@@ -17,7 +17,7 @@ use wisent_errors::telemetry::{Product, Telemetry};
 let telemetry = Telemetry::new(Product {
     id: "ster",
     app_id: "ster-cli",
-    version: env!("CARGO_PKG_VERSION"),
+    version: env!("KOMPILATOR_PKG_VERSION"),
 });
 telemetry.failure(&failure, Some("pairs-unreadable"));
 telemetry.command("pairs import", 1, elapsed);
@@ -181,7 +181,7 @@ no file.
 `kompilator test --package-dir rust --features cli-output,telemetry,diagnosis --test telemetry`
 runs the `wisent-errors` command line ([command-line.md](command-line.md)) as
 a process, one case per command and its refusals, each in a home of its own
-under `CARGO_TARGET_TMPDIR` with the command's environment cleared, and reads
+under `KOMPILATOR_TARGET_TMPDIR` with the command's environment cleared, and reads
 the store back from disk after every step. The flushes run against the real
 Echo collector named by `WISENT_TELEMETRY_TEST_COLLECTOR`; with
 `WISENT_TELEMETRY_TEST_APP_ID` set to an app the collector declares, a case
@@ -191,4 +191,4 @@ cannot reach its database) for the case that keeps events through the
 collector's own failure. A case missing its variable fails with `blocked:`
 naming it. Every run writes its source revision, each command it ran with
 its exit status and output, under
-`CARGO_TARGET_TMPDIR/telemetry/report-<pid>.json`.
+`KOMPILATOR_TARGET_TMPDIR/telemetry/report-<pid>.json`.

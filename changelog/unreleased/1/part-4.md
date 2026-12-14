@@ -227,7 +227,7 @@ Entries of the release being prepared, moved out of `CHANGELOG.md` so that file 
 - `tests/telemetry/`, `tests/diagnosis/main.rs` and
   `tests/warnings/declaration.rs` no longer call the library: each runs the
   program with its environment cleared and a home of the case's own under
-  `CARGO_TARGET_TMPDIR`, one test per command and its refusals, and reads
+  `KOMPILATOR_TARGET_TMPDIR`, one test per command and its refusals, and reads
   the exit status, the whole refusal and the store on disk back after every
   step. The collector and support they reach stay the real ones, named by
   the same variables. `tests/cli-output/print.rs` is one test of the print's

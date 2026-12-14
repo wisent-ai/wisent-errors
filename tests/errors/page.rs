@@ -1,20 +1,20 @@
-//! `wisent-errors errors page`: every functionality the crate's command line
+//! `errors page`: every functionality the crate's command line
 //! runs, as its section of a failure page renders it (`Operation::markdown`,
 //! what `names::PROGRAM errors show --markdown` prints for the authority's own), each cause
 //! under the class its refusal prints. The catalogue the command runs holds
 //! usage causes whose code is not `usage` (every cause of
-//! `wisent_errors.command.arguments` is `refused`, `input-absent` of
-//! `wisent_errors.cli_output.read_json` is `not_found`): the page used to
+//! command argument parsing is `refused`, `input-absent` of
+//! the JSON reader is `not_found`): the page used to
 //! say them as `Code: refused, exit 2`, a policy refusal, while their refusal
 //! is the command line's own; it now says them as `Class: usage`, from the
 //! one `Class` the crate names a refusal by.
 //!
 //!   kompilator test --package-dir rust --features cli-output,telemetry,diagnosis --test errors
 //!
-//! - Rule 4: the crate's real command line, `crate::own_bin!(wisent-errors)`,
+//! - Rule 4: the crate's real command line, `crate::library_bin!()`,
 //!   run as a process with its environment cleared and given only HOME,
 //!   XDG_* and TMPDIR inside the case's own directory under
-//!   `CARGO_TARGET_TMPDIR`; no case calls the library.
+//!   `KOMPILATOR_TARGET_TMPDIR`; no case calls the library.
 //! - Rule 5: the whole page is compared with the page rendered here from
 //!   the declarations on disk (catalogue/failures/**/*.json, the Rust view
 //!   of each part, and catalogue/codes.json for which codes are retryable),
@@ -24,7 +24,7 @@
 //!   take, are each compared whole with their exit status.
 //! - Rule 7: one test, the page command and its story.
 //! - Rule 9: the page and both refusals were read from live runs of
-//!   `wisent-errors` built from this tree (2026-11-21 18:43, features
+//!   the library command built from this tree (2026-11-21 18:43, features
 //!   cli-output, telemetry and diagnosis). They were probed by hand with
 //!   `env -i`, HOME and TMPDIR under target/probe (`errors page`, whose
 //!   `command-absent` entry reads `Class: usage, exit 2`, and `errors page
@@ -38,6 +38,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use dane::Value;
+use names::{ARGUMENTS, LIBRARY_PROGRAM};
 
 #[path = "page/reading.rs"]
 mod reading;
@@ -57,7 +58,7 @@ const FAILURE: i32 = 1;
 
 /// The repository, where the declarations the command is generated from live.
 fn repository() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..")
+    PathBuf::from(env!("KOMPILATOR_MANIFEST_DIR")).join("..")
 }
 
 /// A directory of the case's own, holding its home and temporary directory.
@@ -67,7 +68,7 @@ struct Case {
 
 impl Case {
     fn new(name: &str) -> Self {
-        let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("errors").join(format!("{name}-{}", std::process::id()));
+        let root = PathBuf::from(env!("KOMPILATOR_TARGET_TMPDIR")).join("errors").join(format!("{name}-{}", std::process::id()));
         if let Err(error) = std::fs::remove_dir_all(&root) {
             assert_eq!(error.kind(), std::io::ErrorKind::NotFound, "{} is there before the case and cannot be removed: {error}", root.display());
         }
@@ -77,10 +78,10 @@ impl Case {
         Self { root }
     }
 
-    /// `wisent-errors <words>`: its status, stdout and stderr.
+    /// The command's status, stdout and stderr.
     fn run(&self, words: &[&str]) -> (i32, String, String) {
         let home = self.root.join("home");
-        let output = Command::new(crate::own_bin!(wisent-errors))
+        let output = Command::new(crate::library_bin!())
             .args(words)
             .current_dir(&self.root)
             .env_clear()
@@ -91,9 +92,9 @@ impl Case {
             .env("XDG_DATA_HOME", home.join(".local/share"))
             .env("TMPDIR", self.root.join("tmp"))
             .output()
-            .expect("the wisent-errors command starts");
+            .expect("the library command starts");
         let Some(status) = output.status.code() else {
-            panic!("wisent-errors {words:?} ended without a status: {:?}", output.status);
+            panic!("{LIBRARY_PROGRAM} {words:?} ended without a status: {:?}", output.status);
         };
         (
             status,
@@ -162,18 +163,17 @@ fn errors_page_says_each_cause_under_the_class_its_refusal_prints() {
     assert_eq!(case.entries(), fresh(), "the page writes nothing");
 
     // The defect this page had: a usage cause said under its code.
-    let arguments = &declared["wisent_errors.command.arguments"];
+    let arguments = &declared[ARGUMENTS];
     let absent = arguments["causes"]
         .as_array()
         .expect("its causes")
         .iter()
         .find(|cause| cause["id"] == "command-absent")
-        .expect("wisent_errors.command.arguments declares command-absent");
+        .expect("the argument parser declares command-absent");
     assert_eq!((absent["usage"].clone(), absent["code"].clone()), (Value::Bool(true), Value::from("refused")), "a usage cause carrying a code of its own");
     let entry = page
-        .split("### `wisent_errors.command.arguments.command-absent`")
-        .nth(1)
-        .expect("the page holds command-absent");
+        .split_once(&format!("### `{ARGUMENTS}.command-absent`"))
+        .expect("the page holds command-absent").1;
     assert!(entry.contains("\n- **Class:** `usage`, exit 2; retrying unchanged will not help\n"), "{entry}");
     assert!(!page.contains("`refused`, exit 2"), "no usage cause is said under its code:\n{page}");
 
@@ -183,8 +183,8 @@ fn errors_page_says_each_cause_under_the_class_its_refusal_prints() {
     assert_eq!(
         stderr,
         refusal(
-            "reading the operands of `wisent-errors errors page`: the command takes no operand, and \"lint\" is more than it reads; observed: its operands were [\"lint\"]",
-            "drop \"lint\", or quote an operand that holds spaces as one word, as in `wisent-errors errors page`",
+            &format!("reading the operands of `{LIBRARY_PROGRAM} errors page`: the command takes no operand, and \"lint\" is more than it reads; observed: its operands were [\"lint\"]"),
+            &format!("drop \"lint\", or quote an operand that holds spaces as one word, as in `{LIBRARY_PROGRAM} errors page`"),
             "operand-extra",
         )
     );
@@ -196,8 +196,8 @@ fn errors_page_says_each_cause_under_the_class_its_refusal_prints() {
     assert_eq!(
         stderr,
         refusal(
-            "reading the options of `wisent-errors errors page`: \"--json\" is not an option the command takes; observed: its options are none",
-            "drop \"--json\", or write in its place an option the command takes, as in `wisent-errors errors page`",
+            &format!("reading the options of `{LIBRARY_PROGRAM} errors page`: \"--json\" is not an option the command takes; observed: its options are none"),
+            &format!("drop \"--json\", or write in its place an option the command takes, as in `{LIBRARY_PROGRAM} errors page`"),
             "option-unknown",
         )
     );

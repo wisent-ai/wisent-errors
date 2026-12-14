@@ -9,8 +9,7 @@ use crate::names::LIBRARY_PROGRAM;
 /// reply read back, every kept key left as it was.
 pub(super) fn support_status_reads_back_what_support_answered() {
     let mut case = Case::new("support-status");
-    let address = support();
-    case.set(SUPPORT_URL, address.as_str());
+    let address = support(&mut case);
 
     assert_eq!(case.run(&["support", "status"]).succeeded(), json!([]));
     case.run(&["support", "status", "now"]).refused(USAGE, &refusal(
@@ -31,7 +30,7 @@ pub(super) fn support_status_reads_back_what_support_answered() {
     // A 4xx or 5xx answer is the agent's request refused, not a ticket list.
     let client = klient::blocking::Client::new();
     let listed = client
-        .get(agent("/v1/support/tickets"))
+        .get(agent(&address, "/v1/support/tickets"))
         .header("x-support-token", token())
         .send()
         .and_then(klient::blocking::Response::error_for_status)
@@ -50,7 +49,7 @@ pub(super) fn support_status_reads_back_what_support_answered() {
     assert_eq!((&report["product"], &report["failure"]["cause_id"]), (&json!(PRODUCT), &json!("pairs-unreadable")));
     assert_eq!(report["installation"], case.json("installation.json")["id"], "the report names this installation");
     client
-        .post(agent(&format!("/v1/support/tickets/{}/reply", ticket["id"].as_str().expect("the ticket id"))))
+        .post(agent(&address, &format!("/v1/support/tickets/{}/reply", ticket["id"].as_str().expect("the ticket id"))))
         .header("x-support-token", token())
         .header("content-type", "application/json")
         .body(json!({ "body_text": "Fixed in the next release." }).to_string())
