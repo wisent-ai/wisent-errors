@@ -12,7 +12,7 @@
 //! - Rule 4: the three commands are the crate's real command line,
 //!   `crate::own_bin!(wisent-errors)`, run as a process with its
 //!   environment cleared and given only HOME, XDG_* and TMPDIR inside the
-//!   case's own directory under `CARGO_TARGET_TMPDIR`. They read no product
+//!   case's own directory under `KOMPILATOR_TARGET_TMPDIR`. They read no product
 //!   and no backend; the listing `warnings check` reads is what `warnings
 //!   list` printed, changed only where a step shows a refusal. No case
 //!   calls the library.
@@ -57,7 +57,7 @@ struct Case {
 
 impl Case {
     fn new(name: &str) -> Self {
-        let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("warnings").join(format!("{name}-{}", std::process::id()));
+        let root = PathBuf::from(env!("KOMPILATOR_TARGET_TMPDIR")).join("warnings").join(format!("{name}-{}", std::process::id()));
         if let Err(error) = std::fs::remove_dir_all(&root) {
             assert_eq!(error.kind(), std::io::ErrorKind::NotFound, "{} is there before the case and cannot be removed: {error}", root.display());
         }

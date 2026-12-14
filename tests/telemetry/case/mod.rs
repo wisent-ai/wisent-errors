@@ -75,7 +75,7 @@ pub struct Case {
 impl Case {
     /// A case whose product file names `app` as the app id.
     pub fn for_app(name: &'static str, app: &str) -> Self {
-        let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        let root = PathBuf::from(env!("KOMPILATOR_TARGET_TMPDIR"))
             .join("telemetry")
             .join(format!("{name}-{}", std::process::id()));
         match std::fs::remove_dir_all(&root) {

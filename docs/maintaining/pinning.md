@@ -9,9 +9,9 @@ Every consumer names a version range in its own dependency spec, never a
 commit; its lockfile records the exact resolution.
 
 ```
-npm    "@wisent/errors": "github:wisent-ai/wisent-errors#semver:^2.6.38"
-cargo  wisent-errors = { git = "https://github.com/wisent-ai/wisent-errors", version = "2.6" }
-spm    .package(url: "https://github.com/wisent-ai/wisent-errors.git", from: "2.6.38")
+npm         "@wisent/errors": "github:wisent-ai/wisent-errors#semver:^2.6.38"
+kompilator  wisent-errors in pakiety.json (source.git: "https://github.com/wisent-ai/wisent-errors", version "2.6")
+spm         .package(url: "https://github.com/wisent-ai/wisent-errors.git", from: "2.6.38")
 ```
 
 The versions are the tags: `<major>.<minor>.<patch>` with no prefix. Stado's

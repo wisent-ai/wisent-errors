@@ -14,7 +14,7 @@
 //! - Rule 4: the crate's real command line, `crate::own_bin!(wisent-errors)`,
 //!   run as a process with its environment cleared and given only HOME,
 //!   XDG_* and TMPDIR inside the case's own directory under
-//!   `CARGO_TARGET_TMPDIR`; no case calls the library.
+//!   `KOMPILATOR_TARGET_TMPDIR`; no case calls the library.
 //! - Rule 5: the whole page is compared with the page rendered here from
 //!   the declarations on disk (catalogue/failures/**/*.json, the Rust view
 //!   of each part, and catalogue/codes.json for which codes are retryable),
@@ -57,7 +57,7 @@ const FAILURE: i32 = 1;
 
 /// The repository, where the declarations the command is generated from live.
 fn repository() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..")
+    PathBuf::from(env!("KOMPILATOR_MANIFEST_DIR")).join("..")
 }
 
 /// A directory of the case's own, holding its home and temporary directory.
@@ -67,7 +67,7 @@ struct Case {
 
 impl Case {
     fn new(name: &str) -> Self {
-        let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("errors").join(format!("{name}-{}", std::process::id()));
+        let root = PathBuf::from(env!("KOMPILATOR_TARGET_TMPDIR")).join("errors").join(format!("{name}-{}", std::process::id()));
         if let Err(error) = std::fs::remove_dir_all(&root) {
             assert_eq!(error.kind(), std::io::ErrorKind::NotFound, "{} is there before the case and cannot be removed: {error}", root.display());
         }

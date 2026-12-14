@@ -4,7 +4,7 @@
 //!
 //!   kompilator test --package-dir rust --features cli-output,telemetry,diagnosis --test telemetry
 //!
-//! Each case is a directory of its own under `CARGO_TARGET_TMPDIR`, holding
+//! Each case is a directory of its own under `KOMPILATOR_TARGET_TMPDIR`, holding
 //! The product file the case names with `--product` (example-product, app
 //! example-product-cli, version 1.0.0: the documented input a product of any
 //! language gives the command), a home and a temporary directory. Every run
@@ -15,7 +15,7 @@
 //! `WISENT_TELEMETRY_HOME` naming `<home>/telemetry`. After each step a case
 //! reads back its exit status, its whole stderr and the files the command
 //! left in that directory. A case appends what each run did to
-//! `telemetry/report-<pid>.json` under `CARGO_TARGET_TMPDIR`, headed by the
+//! `telemetry/report-<pid>.json` under `KOMPILATOR_TARGET_TMPDIR`, headed by the
 //! source revision and the uncommitted changes, and removes its directory
 //! when done.
 //!
@@ -225,7 +225,7 @@ fn the_command_line_says_which_word_it_cannot_read() {
 
 fn record(entry: Value) {
     static RUN: LazyLock<PathBuf> = LazyLock::new(|| {
-        let repository = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
+        let repository = PathBuf::from(env!("KOMPILATOR_MANIFEST_DIR")).join("..");
         let git = |words: &[&str]| match Command::new("git").args(words).current_dir(&repository).output() {
             Ok(output) if output.status.success() => String::from_utf8_lossy(&output.stdout).trim().to_owned(),
             Ok(output) => format!("git {words:?} exited {}: {}", output.status, String::from_utf8_lossy(&output.stderr).trim()),
@@ -233,7 +233,7 @@ fn record(entry: Value) {
         };
         let revision = git(&["rev-parse", "HEAD"]);
         let changes = git(&["status", "--porcelain"]);
-        let run = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("telemetry");
+        let run = PathBuf::from(env!("KOMPILATOR_TARGET_TMPDIR")).join("telemetry");
         std::fs::create_dir_all(&run).expect("the run directory");
         let report = run.join(format!("report-{}.json", std::process::id()));
         let header = json!({

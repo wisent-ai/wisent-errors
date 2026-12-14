@@ -10,7 +10,7 @@
 //! kind at run time, `crate::own_program!()` and its kind where the compiler
 //! joins literals (`concat!`), and `crate::own_bin!()` for the program's path.
 //! No test writes a product's name, names the product's own crate or hands
-//! the compiler a name (`env!("CARGO_BIN_EXE_<program>")`): a rename
+//! the compiler a name (`env!("KOMPILATOR_BIN_EXE_<program>")`): a rename
 //! re-renders this one file and reaches every test.
 #![allow(dead_code)]
 
@@ -280,10 +280,10 @@ macro_rules! product_weles_unit_label { () => { "com.wisent.weles" }; }
 #[macro_export]
 macro_rules! own_bin {
     () => {
-        env!("CARGO_BIN_EXE_stado")
+        env!("KOMPILATOR_BIN_EXE_stado")
     };
     (wisent-errors) => {
-        env!("CARGO_BIN_EXE_wisent-errors")
+        env!("KOMPILATOR_BIN_EXE_wisent-errors")
     };
 }
 

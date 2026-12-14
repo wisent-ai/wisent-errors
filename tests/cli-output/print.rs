@@ -190,7 +190,7 @@ fn output_prints_the_result_or_says_the_declared_refusal() {
     // child's harness has written its own lines there.
     #[cfg(target_os = "macos")]
     {
-        let root = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("print-unwritable-{}", std::process::id()));
+        let root = std::path::Path::new(env!("KOMPILATOR_TARGET_TMPDIR")).join(format!("print-unwritable-{}", std::process::id()));
         std::fs::create_dir_all(&root).expect("make the case's directory");
         let volume = Volume::attached(&root);
         let redirect = std::fs::File::create(volume.mount.join("printed.txt")).expect("create the redirect");

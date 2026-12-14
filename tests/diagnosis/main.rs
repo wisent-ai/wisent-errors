@@ -12,7 +12,7 @@
 //!   `crate::own_bin!(wisent-errors)`, run as a process with its
 //!   environment cleared and given only HOME, XDG_CONFIG_HOME,
 //!   XDG_STATE_HOME, XDG_CACHE_HOME, XDG_DATA_HOME and TMPDIR inside the
-//!   case's own directory under `CARGO_TARGET_TMPDIR`, and
+//!   case's own directory under `KOMPILATOR_TARGET_TMPDIR`, and
 //!   `WISENT_TELEMETRY_HOME`, the product's own override of where telemetry
 //!   keeps its files (with `WISENT_TELEMETRY_COLLECTOR_URL` and
 //!   `WISENT_SUPPORT_URL`, its overrides of the collector and support, set
@@ -69,7 +69,7 @@ struct Case {
 
 impl Case {
     fn new(name: &str) -> Self {
-        let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("diagnosis").join(format!("{name}-{}", std::process::id()));
+        let root = PathBuf::from(env!("KOMPILATOR_TARGET_TMPDIR")).join("diagnosis").join(format!("{name}-{}", std::process::id()));
         if let Err(error) = std::fs::remove_dir_all(&root) {
             assert_eq!(error.kind(), std::io::ErrorKind::NotFound, "{} is there before the case and cannot be removed: {error}", root.display());
         }

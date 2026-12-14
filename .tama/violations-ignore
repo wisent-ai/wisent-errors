@@ -16,8 +16,7 @@ swift/Sources/WisentErrors/Catalogue/Codes.swift
 # `tama declare-root`, which refuses to write this while the root still
 # holds a file somebody could move.
 #   .gitignore — git
-#   Cargo.lock — cargo
-#   Cargo.toml — cargo
+#   pakiety.json — kompilator
 #   Package.swift — SwiftPM
 #   README.md — GitHub shows it on the repository page
 #   package.json — npm

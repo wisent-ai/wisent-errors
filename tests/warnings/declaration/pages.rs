@@ -77,7 +77,7 @@ pub(crate) fn warnings_page_prints_the_section_the_command_line_page_holds() {
     let case = Case::new("page");
     let (status, stdout, stderr) = case.run(&["warnings", "page"]);
     assert_eq!((status, stderr.as_str()), (SUCCESS, ""), "{stdout}");
-    let page = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../docs/command-line.md");
+    let page = PathBuf::from(env!("KOMPILATOR_MANIFEST_DIR")).join("../docs/command-line.md");
     let written = std::fs::read_to_string(&page).expect("docs/command-line.md");
     let section = stdout.strip_suffix('\n').expect("the page ends its last line");
     assert!(section.starts_with("## `wisent-errors.telemetry.consent`\n"), "{section}");

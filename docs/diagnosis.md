@@ -52,7 +52,7 @@ declares and refuses each problem as
 `kompilator test --package-dir rust --features cli-output,telemetry,diagnosis --test diagnosis`
 runs `wisent-errors --product <file> doctor` and `doctor --json`
 ([command-line.md](command-line.md)) as a process, with its environment
-cleared and a home of the case's own under `CARGO_TARGET_TMPDIR`: everything
+cleared and a home of the case's own under `KOMPILATOR_TARGET_TMPDIR`: everything
 working, a damaged consent file and a collector and a support address it
 refuses, and a telemetry directory below a file, each finding compared whole
 and the store read back after each run. The diagnosis's refusal of a probe

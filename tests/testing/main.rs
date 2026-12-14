@@ -10,7 +10,7 @@
 //! - Rule 4: the listing and the refusal held are the crate's real command
 //!   line's (`crate::own_bin!` of this repository's binary), run as a
 //!   process with its environment cleared and a home of the case's own
-//!   under `CARGO_TARGET_TMPDIR`; the envelope held is built from that
+//!   under `KOMPILATOR_TARGET_TMPDIR`; the envelope held is built from that
 //!   refusal's words, as a product prints them under `--json`. The library,
 //!   its functionality ids and its program are read from the names module
 //!   (`crate::names::library`, `LIBRARY_ID`, `LIBRARY_PROGRAM`).
@@ -48,7 +48,7 @@ fn refusal_of(run: impl FnOnce()) -> String {
 /// The library's command line run with `words` in a home of the case's own: its status, stdout
 /// and stderr.
 fn run(case: &str, words: &[&str]) -> (i32, String, String) {
-    let home = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("testing").join(format!("{case}-{}", std::process::id()));
+    let home = PathBuf::from(env!("KOMPILATOR_TARGET_TMPDIR")).join("testing").join(format!("{case}-{}", std::process::id()));
     std::fs::create_dir_all(&home).expect("the case's home is made");
     let output = Command::new(crate::own_bin!(wisent-errors))
         .args(words)
@@ -236,7 +236,7 @@ fn from_declaration_holds_a_dependency_declaration_as_its_program_would_list_it(
 fn declared_causes_refuses_a_program_that_lists_nothing_with_its_words() {
     // The crate's own command line prints JSON without being asked and takes no --json.
     let bin = crate::own_bin!(wisent-errors);
-    let home = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("testing").join(format!("unlisted-{}", std::process::id()));
+    let home = PathBuf::from(env!("KOMPILATOR_TARGET_TMPDIR")).join("testing").join(format!("unlisted-{}", std::process::id()));
     std::fs::create_dir_all(&home).expect("the case's home is made");
     // The run declared_causes makes, in the environment it gives it, so its words are the ones its refusal quotes.
     let ran = Command::new(bin)
