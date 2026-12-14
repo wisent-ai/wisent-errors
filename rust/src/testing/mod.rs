@@ -22,6 +22,6 @@ mod declared;
 mod refusals;
 mod whole;
 
-pub use declared::{declared_causes, listed, named, Cause, Declared};
+pub use declared::{declared_causes, declared_causes_with_args, listed, named, Cause, Declared};
 pub use refusals::{answered_as, answered_whole, held, refusal_template, refused_by, refused_whole};
 pub use whole::{assert_whole, each_once, fill, fill_with, hole, whole, HOLE, MAYBE};

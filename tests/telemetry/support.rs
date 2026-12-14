@@ -7,14 +7,16 @@
 //!
 //! - Rule 4: both commands run as the crate's command line, a process
 //!   (`Case::run` / `Case::bare` in main.rs start the repository's binary
-//!   through `crate::own_bin!` with `Command`), against the real support
+//!   through `crate::library_bin!()` with `Command`), against the real support
 //!   service named by the library's `SUPPORT_TEST_URL` variable (its
 //!   `/v1/public/reports`) and given to the command as the library's own
 //!   `SUPPORT_URL`; every variable name, functionality id and the library's
 //!   prefix come from the names module (`crate::library_prefix!`,
 //!   `crate::names::{LIBRARY_ID, TELEMETRY_ID}`). Every step of the
 //!   product's side of the flow (filing, keeping the key, reading the reply)
-//!   goes through the binary. The two requests this file makes itself
+//!   goes through the binary. The case records its version and the deployment's
+//!   release. Besides measuring the discard port and the unrelated 404 page,
+//!   the two requests the tests make themselves
 //!   (`klient` GET of the agent's ticket list, `klient` POST of a reply) are
 //!   not the product's steps done around it: they are the support agent's,
 //!   the person on the other side of the real flow, whose reply `support
@@ -52,8 +54,7 @@
 //!   reporter's address from": it is started to sit behind a front that is
 //!   not there, a defect of the deployment, not of this test, so the filed
 //!   report and the agent's reply fail there until the service is started as
-//!   its catalog record declares. What the transport says in its own words
-//!   is read only as part.
+//!   its catalog record declares.
 
 use std::os::unix::fs::PermissionsExt;
 
@@ -61,13 +62,13 @@ mod status;
 
 use dane::{json, Value};
 
-use crate::names::{LIBRARY_ID, TELEMETRY_ID};
-use crate::{between, cause, discard_address, elsewhere, refusal, Case, FAILURE, PRODUCT, RETRY, USAGE};
+use crate::names::{INVALID_SUPPORT, LIBRARY_ID, SUPPORT_URL, TELEMETRY_ID};
+use crate::serving::{missing_page, unreachable};
+use crate::{discard_address, elsewhere, refusal, Case, FAILURE, PRODUCT, RETRY, SUCCESS, USAGE};
 
-/// The library's variable naming the support service a report is filed at.
-const SUPPORT_URL: &str = concat!(crate::library_prefix!(), "SUPPORT_URL");
-/// The library's test variables naming a real support service and its agent's token.
+/// The support deployment, its release, and its agent's token.
 const SUPPORT_TEST_URL: &str = concat!(crate::library_prefix!(), "SUPPORT_TEST_URL");
+const SUPPORT_TEST_RELEASE: &str = concat!(crate::library_prefix!(), "SUPPORT_TEST_RELEASE");
 const SUPPORT_TEST_AGENT_TOKEN: &str = concat!(crate::library_prefix!(), "SUPPORT_TEST_AGENT_TOKEN");
 
 /// The functionality `step` of the library's support, as its refusals name it.
@@ -75,11 +76,23 @@ fn support_step(step: &str) -> String {
     format!("{TELEMETRY_ID}.support.{step}")
 }
 
-fn support() -> String {
-    match std::env::var(SUPPORT_TEST_URL) {
-        Ok(address) => address,
-        Err(error) => panic!("blocked: {SUPPORT_TEST_URL} names no support service ({error}); set it to a support service's /v1/public/reports: these cases run against a real one"),
-    }
+/// Support exposes no release in its reports API or health check. The
+/// deployment supplies the release of the service at this URL alongside it.
+fn support(case: &mut Case) -> String {
+    let address = std::env::var(SUPPORT_TEST_URL).unwrap_or_else(|error| {
+        panic!("blocked: {SUPPORT_TEST_URL} names no support service ({error}); set it to a support service's /v1/public/reports: these cases run against a real one")
+    });
+    let cli = case.bare(&["--version"]);
+    assert_eq!((cli.status, cli.stderr.as_str()), (SUCCESS, ""), "{}", cli.stdout);
+    assert_eq!(cli.stdout, format!("{} {}\n", crate::names::LIBRARY_PROGRAM, env!("KOMPILATOR_PKG_VERSION")));
+    case.note("cli_version", json!(cli.stdout.trim_end()));
+    let release = std::env::var(SUPPORT_TEST_RELEASE).unwrap_or_else(|error| {
+        panic!("blocked: {SUPPORT_TEST_RELEASE} is not set ({error}); set it to the deployed version or release id of the service at {address}")
+    });
+    assert!(!release.trim().is_empty(), "blocked: set {SUPPORT_TEST_RELEASE} to the release deployed at {address}");
+    case.note("support_service", json!({ "url": address, "release": release }));
+    case.set(SUPPORT_URL, address.as_str());
+    address
 }
 
 fn token() -> String {
@@ -92,24 +105,13 @@ fn token() -> String {
 }
 
 /// The service's own API, as a support agent uses it.
-fn agent(path: &str) -> String {
-    let base = support();
+fn agent(base: &str, path: &str) -> String {
     let origin = &base[..base.find("/v1/").expect("the address has the /v1/ path")];
     format!("{origin}{path}")
 }
 
 /// What `support report` sends besides its description.
 const SUBJECT: [&str; 2] = ["--subject", "pairs import fails"];
-
-/// A refusal whose first line is `prefix`, the words of support or the
-/// transport, then `suffix`, followed by exactly `rest`; the middle part,
-/// which it returns, is read only as part.
-fn refused_around(ran: &crate::Ran, status: i32, prefix: &str, suffix: &str, rest: &[String]) -> String {
-    let said = ran.said();
-    assert_eq!((ran.status, said.len(), ran.stdout.as_str()), (status, rest.len() + 1, ""), "{said:?}");
-    assert_eq!(&said[1..], rest, "{said:?}");
-    between(&said[0], prefix, suffix).to_owned()
-}
 
 /// `support report` without a description, with `--description` as the
 /// last word, to a plain-http support address and to an address where
@@ -133,7 +135,7 @@ fn support_report_refuses_what_it_cannot_file_before_anything_is_kept() {
     ));
     assert!(!case.state.exists(), "nothing is kept for a report refused by its words");
 
-    let address = "http://support.example.invalid/v1/public/reports";
+    let address = INVALID_SUPPORT;
     case.set(SUPPORT_URL, address);
     case.run(&["support", "report", "--description", "something failed"]).refused(FAILURE, &refusal(
         &format!("reading the support address from {SUPPORT_URL}: a support address must be https://, or http:// on a loopback host; observed: {SUPPORT_URL} holds {address}"),
@@ -144,18 +146,12 @@ fn support_report_refuses_what_it_cannot_file_before_anything_is_kept() {
 
     let nothing = format!("{}/v1/public/reports", discard_address());
     case.set(SUPPORT_URL, nothing.as_str());
-    let ran = case.run(&["support", "report", "--description", "something failed"]);
-    let why = refused_around(
-        &ran,
-        RETRY,
-        &format!("Error: filing a support report at {nothing}: support could not be reached: "),
-        "; observed: nothing was filed",
-        &[
-            format!("fix: send the report again once the network or support is back, from an app's Report a Problem window or with `{PRODUCT} support report`"),
-            cause(&support_step("exchange"), "support-unreachable", "telemetry"),
-        ],
-    );
-    assert!(why.contains("Connection refused"), "the transport's own words: {why}");
+    let why = unreachable(&nothing, &json!({ "description": "something failed" }));
+    case.run(&["support", "report", "--description", "something failed"]).refused(RETRY, &refusal(
+        &format!("filing a support report at {nothing}: support could not be reached: {why}; observed: nothing was filed"),
+        &format!("send the report again once the network or support is back, from an app's Report a Problem window or with `{PRODUCT} support report`"),
+        &support_step("exchange"), "support-unreachable", "telemetry",
+    ));
     assert!(!case.holds("support"), "nothing is kept for a report that was not filed");
 }
 
@@ -163,8 +159,7 @@ fn support_report_refuses_what_it_cannot_file_before_anything_is_kept() {
 /// not take, then filed with the newest failure, its key kept on disk.
 fn support_report_files_with_the_real_support_and_keeps_its_key() {
     let mut case = Case::new("support-report");
-    let address = support();
-    case.set(SUPPORT_URL, address.as_str());
+    let address = support(&mut case);
 
     let mut words = vec!["support", "report", "--description", "something failed", "--email", "not an address"];
     words.extend(SUBJECT);
@@ -197,21 +192,12 @@ fn support_report_names_an_address_that_is_not_support() {
     let mut case = Case::new("support-elsewhere");
     let address = elsewhere("/robots.txt");
     case.set(SUPPORT_URL, address.as_str());
-    let ran = case.run(&["support", "report", "--description", "something failed"]);
-    let said = ran.said();
-    assert_eq!((ran.status, said.len(), ran.stdout.as_str()), (RETRY, 3, ""), "{said:?}");
-    let rest = between(&said[0], &format!("Error: reading support's answer at {address}: the answer is not a support service's: "), "");
-    let Some((_answer, status)) = rest.rsplit_once("; observed: HTTP ") else {
-        panic!("no HTTP status: {said:?}");
-    };
-    assert!(status.parse::<u16>().is_ok(), "an HTTP status: {said:?}");
-    assert_eq!(
-        &said[1..],
-        [
-            format!("fix: check that {address} is a support service's /v1/public/reports"),
-            cause(&support_step("exchange"), "support-answer-unreadable", "telemetry"),
-        ]
-    );
+    let page = missing_page(&address, &json!({ "description": "something failed" }));
+    case.run(&["support", "report", "--description", "something failed"]).refused(RETRY, &refusal(
+        &format!("reading support's answer at {address}: the answer is not a support service's: {page}; observed: HTTP 404"),
+        &format!("check that {address} is a support service's /v1/public/reports"),
+        &support_step("exchange"), "support-answer-unreadable", "telemetry",
+    ));
     assert!(!case.holds("support"), "nothing is kept for a report that was not filed");
 }
 

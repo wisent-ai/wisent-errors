@@ -8,11 +8,9 @@ pub(crate) fn fresh() -> Vec<String> {
     vec!["home".to_owned(), "tmp".to_owned()]
 }
 
-/// The three lines of a refusal of `wisent_errors.command.arguments`.
+/// The three lines of a command argument refusal.
 pub(crate) fn refusal(sentence: &str, fix: &str, cause: &str) -> String {
-    format!(
-        "Error: {sentence}\nfix: {fix}\ncause: wisent_errors.command.arguments.{cause}; https://github.com/wisent-ai/wisent-errors/blob/main/docs/errors/command.md#wisent_errors-command-arguments-{cause}\n"
-    )
+    format!("Error: {sentence}\nfix: {fix}\n{}\n", names::cause_line(ARGUMENTS, cause, "command"))
 }
 
 /// Every JSON part under `directory`, at any depth.

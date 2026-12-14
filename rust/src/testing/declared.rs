@@ -153,26 +153,36 @@ fn exit(declaring: &str, cause: &Value) -> i32 {
 /// `PATH=/usr/bin:/bin` and a `HOME` of its own, removed once it ends.
 #[track_caller]
 pub fn declared_causes(bin: &str) -> &'static [Cause] {
-    static LISTINGS: Mutex<Vec<(String, &'static [Cause])>> = Mutex::new(Vec::new());
+    declared_causes_with_args(bin, &[])
+}
+
+/// Discover a catalogue when the program needs arguments before
+/// `--json errors list`, for example to select a command group. Each
+/// distinct invocation has its own listing.
+#[track_caller]
+pub fn declared_causes_with_args(bin: &str, prefix: &[&str]) -> &'static [Cause] {
+    type Listing = (String, Vec<String>, &'static [Cause]);
+    static LISTINGS: Mutex<Vec<Listing>> = Mutex::new(Vec::new());
     // fallback: a lock another test's panic poisoned still guards whole listings only, since a listing is pushed
     // once it is whole, so the guard it holds is taken as it stands.
     let mut listings = LISTINGS.lock().unwrap_or_else(PoisonError::into_inner);
-    if let Some((_, causes)) = listings.iter().find(|(listed_bin, _)| listed_bin == bin) {
+    if let Some((_, _, causes)) = listings.iter().find(|(program, args, _)| program == bin && args.as_slice() == prefix) {
         return *causes;
     }
-    let causes: &'static [Cause] = Vec::leak(listed(&listing_of(bin, listings.len())));
-    listings.push((bin.to_owned(), causes));
+    let causes: &'static [Cause] = Vec::leak(listed(&listing_of(bin, prefix, listings.len())));
+    listings.push((bin.to_owned(), prefix.iter().map(|word| (*word).to_owned()).collect(), causes));
     causes
 }
 
-/// What `bin --json errors list` prints, run in a home of its own; `index`
-/// tells this process's listings apart.
+/// What `bin [prefix] --json errors list` prints in a home of its own.
 #[track_caller]
-fn listing_of(bin: &str, index: usize) -> Value {
+fn listing_of(bin: &str, prefix: &[&str], index: usize) -> Value {
+    let command = || std::iter::once(bin).chain(prefix.iter().copied()).chain(["--json", "errors", "list"]).collect::<Vec<_>>().join(" ");
     let home = std::env::temp_dir().join(format!("wisent-errors-listing-{}-{index}", std::process::id()));
     // lifetime: the home `errors list` runs in, made for that one run and removed as soon as it ends.
     std::fs::create_dir_all(&home).unwrap_or_else(|error| panic!("the home {} that `{bin} errors list` runs in cannot be made: {error}", home.display()));
     let ran = Command::new(bin)
+        .args(prefix)
         .args(["--json", "errors", "list"])
         .env_clear()
         .env("HOME", &home)
@@ -182,15 +192,19 @@ fn listing_of(bin: &str, index: usize) -> Value {
         panic!("the home {} that `{bin} errors list` ran in cannot be removed: {error}", home.display());
     }
     let output = ran.unwrap_or_else(|error| panic!("the built program {bin} cannot be started: {error}"));
-    assert!(
-        output.status.success(),
-        "`{bin} --json errors list` ended {}: {}{}",
-        output.status,
-        String::from_utf8_lossy(&output.stdout),
-        String::from_utf8_lossy(&output.stderr)
-    );
+    if !output.status.success() {
+        let said = format!("{}{}", String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr));
+        let observed = match said.trim_end() {
+            "" => "the program wrote nothing to standard output or standard error",
+            words => words,
+        };
+        panic!(
+            "`{}` ended {}; observed: {observed}\nfix: run the program with arguments that accept `--json errors list` and print its catalogue on standard output",
+            command(), output.status
+        );
+    }
     dane::from_slice(&output.stdout)
-        .unwrap_or_else(|error| panic!("`{bin} --json errors list` printed no JSON ({error}): {}", String::from_utf8_lossy(&output.stdout)))
+        .unwrap_or_else(|error| panic!("`{}` printed no JSON ({error}): {}", command(), String::from_utf8_lossy(&output.stdout)))
 }
 
 /// The one cause of `causes` that `name` names: its id, or

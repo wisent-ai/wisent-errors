@@ -194,6 +194,9 @@ impl Telemetry {
     }
 
     pub(super) fn unwritable(&self, what: &str, path: &Path, error: &std::io::Error) -> Failure {
+        if let Some(failure) = store::blocked(what, path, self.product.id, error) {
+            return failure;
+        }
         own::TELEMETRY_STORE_STORE_UNWRITABLE.failure(
             store::RECORD_POINT,
             self.product.id,

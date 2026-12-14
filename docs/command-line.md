@@ -9,6 +9,7 @@ it; a `doctor` over those functionalities ([diagnosis.md](diagnosis.md)); and
 the warnings it declares.
 
 ```
+wisent-errors --version
 wisent-errors [--product <file>] [--text] <command> [operands] [options]
 ```
 
@@ -22,10 +23,13 @@ kompilator prints the path of the binary it linked. It compiles the features
 commands need a plan that also compiles `telemetry`, which this
 `pakiety.json` does not.
 
-A result is printed on standard output as pretty JSON, or with `--text` as one
-`path: value` line per field (`cli_output::output`). A refusal prints nothing
-on standard output and says three lines on standard error, as every command of
-this package does:
+`--version` prints the program name and its package version. A result is
+printed on standard output as pretty JSON, or with `--text` as one
+`path: value` line per field (`cli_output::output`). When `--json` is the
+first word, a refusal while parsing the command, operands or options prints
+a JSON object on standard output with `cause`, `code`, `exit`, `retryable`,
+`sentence` and `fix`. Otherwise a refusal prints nothing on standard output
+and says three lines on standard error:
 
 ```
 Error: <what failed>: <why>; observed: <the state it found>
@@ -87,9 +91,9 @@ Wisent's support unless `WISENT_SUPPORT_URL` names another, and
 | `doctor [--json]` | tries every functionality now, sends nothing | one line per functionality, `ok`, `failed` with its fix, or `skipped` with why; exits 1 when one failed |
 | `warnings list` | needs no product | every functionality that warns, each warning linked to its entry below |
 | `warnings page` | needs no product | the section below, as this page holds it |
-| `errors list` | needs no product | every functionality the command runs and every cause it declares, as `Operation::to_json` lists them |
+| `errors list [--json]` | needs no product; `--json errors list` is the same request, as used by `testing::declared_causes` | every functionality the command runs and every cause it declares, as `Operation::to_json` lists them |
 | `errors page` | needs no product | every functionality the command runs as its failure page section (`Operation::markdown`), each cause under the class its refusal prints: `usage` for a usage cause, whatever code it carries |
-| `doctor check <errors-list.json> <doctor.json>` | needs no product; holds the findings a product's `doctor --json` printed to the functionalities its `errors list --json` declares (`diagnosis::problems`); refuses a functionality with an entry point and no check, one checked twice, and a check of one the catalogue does not declare (`wisent_errors.command.check.doctor-incomplete`) | how many functionalities, how many with an entry point, how many findings |
+| `doctor check <errors-list.json> <doctor.json>` | needs no product; holds the findings a product's `doctor --json` printed to the functionalities its `errors list --json` declares (`diagnosis::problems`); refuses a failed probe without a detail or remedy (`probe-failure-unexplained`), a functionality with an entry point and no check, one checked twice, and a check of one the catalogue does not declare (`wisent_errors.command.check.doctor-incomplete`) | how many functionalities, how many with an entry point, how many findings |
 | `warnings check <warnings-list.json>` | needs no product; holds each warning a product's `warnings list` printed to the declaration rules (`Operation::warning_problems`, the hazard read with `Hazard::parse`): a warning declared twice, an empty field, a malformed test, an unknown hazard (`wisent_errors.command.check.warnings-invalid`) | how many functionalities, how many warnings |
 
 A failure of telemetry itself while `telemetry failure`, `command` or `help`

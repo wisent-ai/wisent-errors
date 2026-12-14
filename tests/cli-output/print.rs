@@ -1,45 +1,22 @@
-//! `cli_output::output`, the print every Wisent CLI's result goes through:
-//! the result printed as pretty JSON and as `path: value` text, and each of
-//! its refusals, a declared cause of `wisent_errors.cli_output.print`.
+//! `telemetry show` prints a real queued failure both ways. `errors list`
+//! writes its whole catalogue to a pipe without a reader and a full volume.
+//! Only a caller of the library can supply a value with non-string map keys:
+//! the command line hands `output` already representable JSON documents.
 //!
-//!   kompilator test --package-dir rust --features cli-output --test cli-output-print
-//!
-//! - Rule 7: one test, the print's whole story step by step: a result
-//!   printed both ways, a result JSON cannot hold, a standard output whose
-//!   reader closed it, and (on macOS, the one host where a volume can be
-//!   filled without privileges) a standard output on a full disk. Every
-//!   cause of `wisent_errors.cli_output.print` names this test.
-//!
-//! What is printed, and a closed or full standard output, can only be met
-//! by a process whose standard output is that, so those steps start this
-//! test program again as that process: the child runs the one step named,
-//! says on standard error when its harness has written its own lines, and
-//! calls `output` once the parent closes its standard input; the parent
-//! arranges the standard output in between and reads what the child
-//! printed and said.
+//!   kompilator test --package-dir rust --features cli-output,telemetry,diagnosis --test cli-output-print
+
+#[path = "../support/names.rs"]
+mod names;
 
 use std::collections::HashMap;
-use std::io::{BufRead, BufReader, Read, Write};
-use std::process::{Child, Command, Stdio};
+#[cfg(target_os = "macos")]
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 
-use wisent_errors::cli_output::output;
-
-/// The one test, which its children run again.
-const TEST: &str = "output_prints_the_result_or_says_the_declared_refusal";
-
-/// Set in a child: the step it runs as the process whose standard output
-/// the parent arranged.
-const CHILD: &str = "WISENT_ERRORS_PRINT_CHILD";
-
-/// What a child prints once its harness has written its own lines.
-const READY: &str = "ready to print";
-
-/// What a child prints before the refusal `output` answered.
-const REFUSED: &str = "refused: ";
-
-/// What a child prints on standard output before the result, so the
-/// parent reads the result apart from the harness's own lines.
-const PRINTED: &str = "printed below:\n";
+use dane::{json, Value};
+use names::library::cli_output::output;
+use names::{EXAMPLE_APP, EXAMPLE_PRODUCT, PRINT, TELEMETRY_HOME};
 
 /// EPIPE, a write to a pipe whose reader is gone: 32 in both macOS's
 /// `sys/errno.h` and Linux's `asm-generic/errno-base.h`.
@@ -56,150 +33,134 @@ fn os_words(errno: i32) -> (String, String) {
     (format!("{:?}", error.kind()), error.to_string())
 }
 
-/// This test program started again as the child running `step`, its
-/// standard output `stdout`.
-fn child(step: &str, stdin: Stdio, stdout: Stdio) -> Command {
-    let mut command = Command::new(std::env::current_exe().expect("the test program names itself"));
-    command
-        .args([TEST, "--exact", "--nocapture", "--test-threads=1"])
-        .env(CHILD, step)
-        .stdin(stdin)
-        .stdout(stdout);
-    command
-}
+struct Case(PathBuf);
 
-/// In a child: print the result both ways, then end.
-fn print_both_ways() -> ! {
-    let result = dane::json!({
-        "hosts": ["example-host", "example-host-2"],
-        "name": "ada",
-        "note": null,
-        "owner": {"email": "ada@example.com", "teams": {}},
-        "port": 8080,
-        "ready": true,
-        "tags": [],
-    });
-    print!("{PRINTED}");
-    output::<_, dane::Error>(&result, false).expect("the result is printed as JSON");
-    output::<_, dane::Error>(&result, true).expect("the result is printed as text");
-    std::process::exit(0);
-}
-
-/// In a child: say it is ready, wait for the parent to close standard
-/// input, then print a result of more than one disk block and say what
-/// `output` answered. Ends the child; never returns.
-fn print_when_told() -> ! {
-    eprintln!("{READY}");
-    let mut rest = Vec::new();
-    std::io::stdin().read_to_end(&mut rest).expect("standard input is read to its end");
-    let result = "x".repeat(8 * 1024);
-    match output::<_, dane::Error>(&result, false) {
-        Ok(()) => eprintln!("printed"),
-        Err(error) => eprintln!("{REFUSED}{error}"),
+impl Case {
+    fn new() -> Self {
+        let target = Path::new(env!("KOMPILATOR_TARGET_TMPDIR"));
+        std::fs::create_dir_all(target).expect("make the test temporary directory");
+        let root = target.join(format!("print-{}", std::process::id()));
+        std::fs::create_dir(&root).expect("make the case's directory");
+        let case = Self(root);
+        for name in ["home", "tmp"] {
+            std::fs::create_dir(case.0.join(name)).expect("make the case's directories");
+        }
+        case
     }
-    std::process::exit(0);
+
+    fn command(&self, program: impl AsRef<std::ffi::OsStr>) -> Command {
+        let mut command = Command::new(program);
+        command.env_clear().current_dir(&self.0)
+            .env("HOME", self.0.join("home"))
+            .env("TMPDIR", self.0.join("tmp"));
+        command
+    }
+
+    fn cli(&self) -> Command {
+        let mut command = self.command(crate::library_bin!());
+        command.env(TELEMETRY_HOME, self.0.join("telemetry"));
+        command
+    }
+
+    fn printed(&self, words: &[&str]) -> String {
+        let ran = self.cli().args(words).output().expect("the CLI starts");
+        assert_eq!((ran.status.code(), ran.stderr.as_slice()), (Some(0), &[][..]), "{words:?}: {}", String::from_utf8_lossy(&ran.stderr));
+        String::from_utf8(ran.stdout).expect("the CLI prints UTF-8")
+    }
+
+    fn write_refused(&self, stdout: Stdio, bytes: usize, errno: i32, cause: &str, why: &str, fix: &str) {
+        let ran = self.cli().args(["errors", "list"]).stdout(stdout).output().expect("the CLI starts");
+        let (kind, words) = os_words(errno);
+        let declared = names::cause_line(PRINT, cause, "cli-output");
+        assert_eq!(ran.status.code(), Some(69), "{}", String::from_utf8_lossy(&ran.stderr));
+        assert_eq!(
+            String::from_utf8(ran.stderr).expect("the refusal is UTF-8"),
+            format!("Error: writing {bytes} bytes of the result to standard output: {why}; observed: the write ended with {kind}: {words}\nfix: {fix}\n{declared}\n")
+        );
+    }
 }
 
-/// Wait until `child` says it is ready, do `between`, close its standard
-/// input, and return the refusal it said.
-fn refusal(mut child: Child, between: impl FnOnce(&mut Child)) -> String {
-    let mut said = BufReader::new(child.stderr.take().expect("the child's standard error is piped"));
-    let mut line = String::new();
-    while !line.contains(READY) {
-        line.clear();
-        assert_ne!(said.read_line(&mut line).expect("the child's standard error is read"), 0, "the child ended before it was ready");
+impl Drop for Case {
+    fn drop(&mut self) {
+        if let Err(error) = std::fs::remove_dir_all(&self.0) {
+            eprintln!("removing {}: {error}", self.0.display());
+        }
     }
-    between(&mut child);
-    drop(child.stdin.take().expect("the child's standard input is piped"));
-    let mut rest = String::new();
-    said.read_to_string(&mut rest).expect("the child's standard error is read to its end");
-    let status = child.wait().expect("the child ends");
-    assert!(status.success(), "the child ran its step: {status:?}: {rest}");
-    let Some(refused) = rest.lines().find_map(|line| line.strip_prefix(REFUSED)) else {
-        panic!("the child said no refusal: {rest}");
-    };
-    refused.to_owned()
+}
+
+fn print_both_ways(case: &Case) {
+    let product = json!({ "id": EXAMPLE_PRODUCT, "app_id": EXAMPLE_APP, "version": "1.0.0" });
+    std::fs::write(case.0.join("product.json"), product.to_string()).expect("write the product file");
+    case.printed(&["--product", "product.json", "telemetry", "level", "errors"]);
+    case.printed(&["--product", "product.json", "telemetry", "failure", "example-product.pairs.import", "not_found"]);
+
+    let mut queue = std::fs::read_dir(case.0.join("telemetry/queue")).expect("the queue exists");
+    let path = queue.next().expect("one queued failure").expect("the event file").path();
+    assert!(queue.next().is_none(), "only one event is queued");
+    let bytes = std::fs::read(&path).expect("the queued event");
+    let event: Value = dane::from_slice(&bytes).expect("the queued event is JSON");
+    let shown = case.printed(&["--product", "product.json", "telemetry", "show"]);
+    assert_eq!(shown, format!("{}\n", dane::to_string_pretty(&[&event]).expect("the event as a JSON array")));
+
+    // The queue supplies the installation, session, clock and OS values.
+    // Objects become dotted paths, array elements get indexes and empty
+    // collections and nulls each get one dash.
+    let mut text = String::new();
+    for (key, value) in event.as_object().expect("an event object") {
+        if key == "properties" {
+            text.push_str(concat!(
+                "[0].properties.cause_id: -\n",
+                "[0].properties.causes: -\n",
+                "[0].properties.context: -\n",
+                "[0].properties.detail: -\n",
+                "[0].properties.error_code: not_found\n",
+                "[0].properties.failure_point: example-product.pairs.import\n",
+                "[0].properties.impact: -\n",
+                "[0].properties.outage: false\n",
+                "[0].properties.remedy: -\n",
+                "[0].properties.retryable: false\n",
+                "[0].properties.service: example-product\n",
+                "[0].properties.severity: warning\n",
+            ));
+        } else {
+            text.push_str(&format!("[0].{key}: {}\n", value.as_str().expect("event metadata is text")));
+        }
+    }
+    assert_eq!(case.printed(&["--text", "--product", "product.json", "telemetry", "show"]), text);
+    assert_eq!(std::fs::read(path).expect("the event remains"), bytes);
 }
 
 #[test]
 fn output_prints_the_result_or_says_the_declared_refusal() {
-    match std::env::var(CHILD).as_deref() {
-        Ok("printed") => print_both_ways(),
-        Ok("closed" | "full") => print_when_told(),
-        _ => {}
-    }
+    let case = Case::new();
+    print_both_ways(&case);
 
-    // A result, printed as pretty JSON and then as one line per field.
-    let printed = child("printed", Stdio::null(), Stdio::piped()).output().expect("the test program starts again");
-    assert!(printed.status.success(), "{}", String::from_utf8_lossy(&printed.stderr));
-    let stdout = String::from_utf8(printed.stdout).expect("the child prints UTF-8");
-    let Some((_, result)) = stdout.split_once(PRINTED) else {
-        panic!("the child printed no result: {stdout}");
-    };
-    assert_eq!(
-        result,
-        concat!(
-            "{\n",
-            "  \"hosts\": [\n",
-            "    \"example-host\",\n",
-            "    \"example-host-2\"\n",
-            "  ],\n",
-            "  \"name\": \"ada\",\n",
-            "  \"note\": null,\n",
-            "  \"owner\": {\n",
-            "    \"email\": \"ada@example.com\",\n",
-            "    \"teams\": {}\n",
-            "  },\n",
-            "  \"port\": 8080,\n",
-            "  \"ready\": true,\n",
-            "  \"tags\": []\n",
-            "}\n",
-            "hosts[0]: example-host\n",
-            "hosts[1]: example-host-2\n",
-            "name: ada\n",
-            "note: -\n",
-            "owner.email: ada@example.com\n",
-            "owner.teams: -\n",
-            "port: 8080\n",
-            "ready: true\n",
-            "tags: -\n",
-        )
+    // Only the generic Rust API can receive a map keyed by pairs.
+    let pairs = HashMap::from([((1u8, 2u8), 3u8)]);
+    let shape = std::any::type_name_of_val(&pairs);
+    let encoder = dane::to_value(&pairs).expect_err("pairs are not JSON keys");
+    let error = output::<_, dane::Error>(&pairs, false).expect_err("a map keyed by pairs has no JSON form");
+    assert_eq!(error.to_string(), format!("turning the result of type {shape} into JSON: the result holds a value JSON has no form for, such as a map whose keys are not text; observed: the encoder answered {encoder}; fix: give {shape} keys that serialize as strings, or a Serialize form that writes them as text"));
+
+    // Close the reader before spawning, so even the first write must fail.
+    let bytes = case.printed(&["errors", "list"]).len();
+    let (reader, writer) = std::io::pipe().expect("create a stdout pipe");
+    drop(reader);
+    case.write_refused(
+        writer.into(), bytes, EPIPE, "output-closed",
+        "whatever read standard output closed it before the result was written",
+        "keep the reading end open until the command ends, as in `command | jq .` rather than a reader that stops early",
     );
 
-    // A result JSON has no form for: refused before anything is written.
-    let mut unrepresentable: HashMap<(u8, u8), u8> = HashMap::new();
-    unrepresentable.insert((1, 2), 3);
-    let error = output::<_, dane::Error>(&unrepresentable, false).expect_err("a map keyed by pairs has no JSON form");
-    let shape = std::any::type_name::<HashMap<(u8, u8), u8>>();
-    let encoder = dane::to_value(&unrepresentable).expect_err("serde_json refuses a map keyed by pairs").to_string();
-    assert_eq!(
-        error.to_string(),
-        format!("turning the result of type {shape} into JSON: the result holds a value JSON has no form for, such as a map whose keys are not text; observed: the encoder answered {encoder}; fix: give {shape} keys that serialize as strings, or a Serialize form that writes them as text")
-    );
-
-    // The reader of standard output goes away before the result is written.
-    let started = child("closed", Stdio::piped(), Stdio::piped()).stderr(Stdio::piped()).spawn().expect("the test program starts again");
-    let said = refusal(started, |child| drop(child.stdout.take()));
-    let (kind, words) = os_words(EPIPE);
-    assert_eq!(
-        said,
-        format!("writing 8195 bytes of the result to standard output: whatever read standard output closed it before the result was written; observed: the write ended with {kind}: {words}; fix: keep the reading end open until the command ends, as in `command | jq .` rather than a reader that stops early")
-    );
-
-    // Standard output redirected to a file on a volume filled once the
-    // child's harness has written its own lines there.
     #[cfg(target_os = "macos")]
     {
-        let root = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("print-unwritable-{}", std::process::id()));
-        std::fs::create_dir_all(&root).expect("make the case's directory");
-        let volume = Volume::attached(&root);
+        let volume = Volume::attached(&case);
         let redirect = std::fs::File::create(volume.mount.join("printed.txt")).expect("create the redirect");
-        let started = child("full", Stdio::piped(), Stdio::from(redirect)).stderr(Stdio::piped()).spawn().expect("the test program starts again");
-        let said = refusal(started, |_| volume.filled());
-        let (kind, words) = os_words(ENOSPC);
-        assert_eq!(
-            said,
-            format!("writing 8195 bytes of the result to standard output: the operating system refused the write for a reason other than a closed reader: a full disk behind a redirect, or a device gone; observed: the write ended with {kind}: {words}; fix: free space on the disk standard output is redirected to, or redirect it elsewhere, and run the command again")
+        volume.filled();
+        case.write_refused(
+            redirect.into(), bytes, ENOSPC, "output-unwritable",
+            "the operating system refused the write for a reason other than a closed reader: a full disk behind a redirect, or a device gone",
+            "free space on the disk standard output is redirected to, or redirect it elsewhere, and run the command again",
         );
     }
 }
@@ -207,25 +168,26 @@ fn output_prints_the_result_or_says_the_declared_refusal() {
 /// A 16 MiB HFS+ disk image of the case's own attached without privileges
 /// (only macOS's hdiutil does) and detached when dropped.
 #[cfg(target_os = "macos")]
-struct Volume {
-    mount: std::path::PathBuf,
+struct Volume<'a> {
+    case: &'a Case,
+    mount: PathBuf,
 }
 
 #[cfg(target_os = "macos")]
-fn hdiutil(arguments: &[&std::ffi::OsStr]) {
-    let output = Command::new("hdiutil").args(arguments).output().expect("hdiutil starts");
+fn hdiutil(case: &Case, arguments: &[&std::ffi::OsStr]) {
+    let output = case.command("/usr/bin/hdiutil").args(arguments).output().expect("hdiutil starts");
     assert!(output.status.success(), "hdiutil {arguments:?}: {}", String::from_utf8_lossy(&output.stderr));
 }
 
 #[cfg(target_os = "macos")]
-impl Volume {
-    fn attached(root: &std::path::Path) -> Volume {
-        let (image, mount) = (root.join("volume.dmg"), root.join("volume"));
+impl<'a> Volume<'a> {
+    fn attached(case: &'a Case) -> Self {
+        let (image, mount) = (case.0.join("volume.dmg"), case.0.join("volume"));
         std::fs::create_dir_all(&mount).expect("make the mount point");
         let os = std::ffi::OsStr::new;
-        hdiutil(&[os("create"), os("-size"), os("16m"), os("-fs"), os("HFS+"), os("-volname"), os("print-case"), image.as_os_str()]);
-        hdiutil(&[os("attach"), image.as_os_str(), os("-mountpoint"), mount.as_os_str(), os("-nobrowse")]);
-        Volume { mount }
+        hdiutil(case, &[os("create"), os("-size"), os("16m"), os("-fs"), os("HFS+"), os("-volname"), os("print-case"), image.as_os_str()]);
+        hdiutil(case, &[os("attach"), image.as_os_str(), os("-mountpoint"), mount.as_os_str(), os("-nobrowse")]);
+        Volume { case, mount }
     }
 
     /// Every block the volume has left taken by one file, written in
@@ -247,9 +209,9 @@ impl Volume {
 
 // A failed detach is said, not discarded; Drop never panics mid-failure.
 #[cfg(target_os = "macos")]
-impl Drop for Volume {
+impl Drop for Volume<'_> {
     fn drop(&mut self) {
-        match Command::new("hdiutil").arg("detach").arg(&self.mount).arg("-force").output() {
+        match self.case.command("/usr/bin/hdiutil").arg("detach").arg(&self.mount).arg("-force").output() {
             Ok(output) if output.status.success() => {}
             Ok(output) => eprintln!("hdiutil detach {}: {}", self.mount.display(), String::from_utf8_lossy(&output.stderr)),
             Err(error) => eprintln!("hdiutil detach {}: {error}", self.mount.display()),

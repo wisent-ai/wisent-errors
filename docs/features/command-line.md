@@ -16,17 +16,17 @@
 ## Transitions
 ### command-read
 From `invoked` to `running` when every word of the command line reads.
-- outcome `running`: the command runs with what it read; cause `success`; test `tests/telemetry/main.rs::the_command_line_says_which_word_it_cannot_read`
+- outcome `running`: the command runs with what it read; cause `success`; test `tests/telemetry/main.rs::telemetry_status_validates_the_product_file`
 - outcome `no-command`: only options, or nothing, were given; cause `command-absent`; test `tests/telemetry/main.rs::the_command_line_says_which_word_it_cannot_read`
 - outcome `unknown-command`: the first word names no command; cause `command-unknown`; test `tests/telemetry/main.rs::the_command_line_says_which_word_it_cannot_read`
 - outcome `operand-missing`: fewer operands than the command takes; cause `operand-missing`; test `tests/telemetry/consent.rs::telemetry_level_keeps_the_answer_and_asks_before_dropping_waiting_events`
 - outcome `operand-extra`: more operands than the command reads, the first extra one quoted; cause `operand-extra`; test `tests/telemetry/store.rs::telemetry_status_says_every_file_as_it_finds_it`
-- outcome `option-unknown`: an option the command does not take, quoted; cause `option-unknown`; test `tests/telemetry/main.rs::the_command_line_says_which_word_it_cannot_read`
-- outcome `option-value-missing`: an option that takes a value is the last word; cause `option-value-missing`; test `tests/telemetry/main.rs::the_command_line_says_which_word_it_cannot_read`
+- outcome `option-unknown`: an option the command does not take, quoted; cause `option-unknown`; test `tests/telemetry/main.rs::doctor_refuses_an_unknown_option`
+- outcome `option-value-missing`: an option that takes a value is the last word; cause `option-value-missing`; test `tests/telemetry/main.rs::telemetry_status_validates_the_product_file`
 - outcome `number-invalid`: a value that must be a whole number is not one, quoted; cause `number-invalid`; test `tests/telemetry/queued/signals.rs::telemetry_command_queues_usage_and_counts_a_usage_loop`
 - outcome `code-unknown`: a code that is not one of the fleet's vocabulary, quoted; cause `code-unknown`; test `tests/telemetry/queued/signals.rs::telemetry_failure_queues_the_failure_and_counts_a_repeat_in_a_row`
-- outcome `product-unnamed`: a command that speaks for a product was given no `--product`; cause `product-unnamed`; test `tests/telemetry/main.rs::the_command_line_says_which_word_it_cannot_read`
-- outcome `product-field-invalid`: a field of the product file is not in the form it takes; cause `product-field-invalid`; test `tests/telemetry/main.rs::the_command_line_says_which_word_it_cannot_read`
+- outcome `product-unnamed`: a command that speaks for a product was given no `--product`; cause `product-unnamed`; test `tests/telemetry/main.rs::telemetry_status_validates_the_product_file`
+- outcome `product-field-invalid`: a field of the product file is not in the form it takes; cause `product-field-invalid`; test `tests/telemetry/main.rs::telemetry_status_validates_the_product_file`
 
 ### input-read
 From `running` to `read` when the document a command reads is in the form it takes.

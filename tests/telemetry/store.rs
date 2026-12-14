@@ -1,4 +1,4 @@
-//! `wisent-errors --product <file> telemetry status` and `telemetry export
+//! `--product <file> telemetry status` and `telemetry export
 //! <file>`: what the store holds, said file by file as the command finds
 //! it, and the queue written to a file as it would be sent.
 //!
@@ -22,10 +22,8 @@ use std::os::unix::fs::PermissionsExt;
 
 use dane::{json, Value};
 
-use crate::{refusal, Case, FAILURE, PRODUCT, USAGE};
-
-/// The public collector address every product is built with.
-const PUBLIC_COLLECTOR: &str = "https://telemetry.wisent.com/api/analytics/mobile/collect";
+use crate::{fresh_status, refusal, Case, FAILURE, PRODUCT, USAGE};
+use crate::names::{ARGUMENTS, COLLECTOR_URL, EXPORT, INVALID_COLLECTOR, LIBRARY_PROGRAM};
 
 /// Queue one failure through the command, as a product reports one.
 fn queue_failure(case: &mut Case) {
@@ -40,27 +38,13 @@ fn status_says_every_file_as_it_finds_it() {
     let mut case = Case::new("status");
 
     let fresh = case.run(&["telemetry", "status"]).succeeded();
-    assert_eq!(
-        fresh,
-        json!({
-            "product": PRODUCT,
-            "app_id": "example-product-cli",
-            "level": "unanswered",
-            "do_not_track": false,
-            "collector": PUBLIC_COLLECTOR,
-            "collector_source": "wisent-errors",
-            "installation": null,
-            "queued": 0,
-            "last_delivery": null,
-            "directory": "~/telemetry",
-        })
-    );
+    assert_eq!(fresh, fresh_status());
     assert!(!case.state.exists(), "status writes nothing: {}", case.state.display());
 
     case.run(&["telemetry", "status", "now"]).refused(USAGE, &refusal(
-        "reading the operands of `wisent-errors telemetry status`: the command takes no operand, and \"now\" is more than it reads; observed: its operands were [\"now\"]",
-        "drop \"now\", or quote an operand that holds spaces as one word, as in `wisent-errors --product <file> telemetry status`",
-        "wisent_errors.command.arguments", "operand-extra", "command",
+        &format!("reading the operands of `{LIBRARY_PROGRAM} telemetry status`: the command takes no operand, and \"now\" is more than it reads; observed: its operands were [\"now\"]"),
+        &format!("drop \"now\", or quote an operand that holds spaces as one word, as in `{LIBRARY_PROGRAM} --product <file> telemetry status`"),
+        ARGUMENTS, "operand-extra", "command",
     ));
 
     case.run(&["telemetry", "level", "errors"]).succeeded();
@@ -127,14 +111,13 @@ fn status_says_every_file_as_it_finds_it() {
     assert!(consent.is_dir(), "status leaves the directory where it is");
 
     // A collector address status refuses: named, never shown as an address.
-    let address = "http://collector.example.invalid/api/analytics/mobile/collect";
-    case.set("WISENT_TELEMETRY_COLLECTOR_URL", address);
+    case.set(COLLECTOR_URL, INVALID_COLLECTOR);
     let status = case.run(&["telemetry", "status"]).succeeded();
     assert_eq!(
         (&status["collector"], &status["collector_source"]),
         (
             &Value::Null,
-            &json!({ "refused": format!("reading the collector address from WISENT_TELEMETRY_COLLECTOR_URL: a collector address must be https://, or http:// on a loopback host; observed: WISENT_TELEMETRY_COLLECTOR_URL holds {address}") }),
+            &json!({ "refused": format!("reading the collector address from {COLLECTOR_URL}: a collector address must be https://, or http:// on a loopback host; observed: {COLLECTOR_URL} holds {INVALID_COLLECTOR}") }),
         )
     );
 }
@@ -146,9 +129,9 @@ fn telemetry_export_writes_the_queue_as_it_will_be_sent() {
     let mut case = Case::new("export");
 
     case.run(&["telemetry", "export"]).refused(USAGE, &refusal(
-        "reading the operands of `wisent-errors telemetry export`: the command takes the file to write the events to and was given none; observed: its operands were []",
-        "give the file to write the events to, as in `wisent-errors --product <file> telemetry export <file>`",
-        "wisent_errors.command.arguments", "operand-missing", "command",
+        &format!("reading the operands of `{LIBRARY_PROGRAM} telemetry export`: the command takes the file to write the events to and was given none; observed: its operands were []"),
+        &format!("give the file to write the events to, as in `{LIBRARY_PROGRAM} --product <file> telemetry export <file>`"),
+        ARGUMENTS, "operand-missing", "command",
     ));
 
     // Nothing queued: the file holds an empty list.
@@ -179,7 +162,7 @@ fn telemetry_export_writes_the_queue_as_it_will_be_sent() {
     case.run(&["telemetry", "export", "a-file/events.json"]).refused(FAILURE, &refusal(
         &format!("writing the 3 queued event(s) to a-file/events.json: the file could not be written: {why}; observed: a-file is a file, not a directory; the events stay queued"),
         &format!("name a file in a directory this user can write, as in `{PRODUCT} telemetry export ./events.json`"),
-        "wisent-errors.telemetry.export", "export-unwritable", "telemetry",
+        EXPORT, "export-unwritable", "telemetry",
     ));
     assert_eq!(std::fs::read_to_string(&blocker).expect("the blocking file"), "not a directory");
     assert_eq!(case.queued(), queued, "a refused export keeps every event");

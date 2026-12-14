@@ -1,6 +1,6 @@
 #!/bin/sh
 # Scaffold a temporary Rust consumer of the wisent-errors crate, build it with
-# Stado's kompilator (no Cargo runs), run it, and
+# Stado's kompilator, run it, and
 # show the exit code as a companion to the website integration guide:
 #
 #   sh docs/examples/rust-consumer.sh

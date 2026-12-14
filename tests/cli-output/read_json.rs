@@ -1,6 +1,6 @@
 //! Real tests of `cli_output::read_json`'s refusals, each a declared cause of
 //! `wisent_errors.cli_output.read_json`, over files written for each case in
-//! the test's own directory under Cargo's target. Each refusal is asserted
+//! the test's own directory under kompilator's target. Each refusal is asserted
 //! whole, `{failed}: {cause}; observed: {observed}; fix: {remedy}`, with the
 //! operating system's and the decoder's own words computed here.
 //!
@@ -19,7 +19,7 @@ struct Human {
 
 /// One case's own directory, removed and made again.
 fn place(case: &str) -> PathBuf {
-    let directory = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("cli-output").join(case);
+    let directory = PathBuf::from(env!("KOMPILATOR_TARGET_TMPDIR")).join("cli-output").join(case);
     match std::fs::remove_dir_all(&directory) {
         Err(error) if error.kind() != std::io::ErrorKind::NotFound => panic!("{} is there before the case and cannot be removed: {error}", directory.display()),
         _ => {}

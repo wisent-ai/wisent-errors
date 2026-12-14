@@ -60,6 +60,9 @@ pub(super) fn write_json(
         ));
     }
     write_whole(path, value).map_err(|error| {
+        if let Some(failure) = blocked(what, path, service, &error) {
+            return failure;
+        }
         own::TELEMETRY_STORE_STORE_UNWRITABLE.failure(
             RECORD_POINT,
             service,
@@ -71,6 +74,26 @@ pub(super) fn write_json(
             ],
         )
     })
+}
+
+/// Reading through a file fails with NotADirectory; creating the directory
+/// where that file stands can instead fail with AlreadyExists.
+pub(super) fn blocked(what: &str, path: &Path, service: &str, error: &std::io::Error) -> Option<Failure> {
+    use std::io::ErrorKind::{AlreadyExists, NotADirectory};
+    if !matches!(error.kind(), NotADirectory | AlreadyExists) {
+        return None;
+    }
+    let blocker = path.ancestors().find(|part| part.is_file())?;
+    Some(own::TELEMETRY_STORE_STORE_PATH_BLOCKED.failure(
+        RECORD_POINT,
+        service,
+        &[
+            ("what", what),
+            ("path", &path.display().to_string()),
+            ("blocker", &blocker.display().to_string()),
+            ("error", &error.to_string()),
+        ],
+    ))
 }
 
 /// The directory `path` is written in: `.` for a bare file name.
@@ -237,6 +260,9 @@ fn read_json_as(
 /// A file the operating system refused to read, named with what is at its
 /// path and what the operating system answered: what it holds is unknown.
 fn read_refused(refused: &Cause, path: &Path, what: &str, product: &str, service: &str, error: &std::io::Error) -> Failure {
+    if let Some(failure) = blocked(what, path, service, error) {
+        return failure;
+    }
     let shown = path.display().to_string();
     let state = match fs::metadata(path) {
         Ok(entry) if entry.is_dir() => format!("{shown} is a directory"),

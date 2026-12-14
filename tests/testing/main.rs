@@ -8,11 +8,11 @@
 //!   kompilator test --package-dir rust --features cli-output,telemetry,diagnosis,testing --test testing
 //!
 //! - Rule 4: the listing and the refusal held are the crate's real command
-//!   line's (`crate::own_bin!` of this repository's binary), run as a
-//!   process with its environment cleared and a home of the case's own
-//!   under `CARGO_TARGET_TMPDIR`; the envelope held is built from that
-//!   refusal's words, as a product prints them under `--json`. The library,
-//!   its functionality ids and its program are read from the names module
+//!   line's (`crate::library_bin!()`), run as a process with its environment
+//!   cleared and a home of the case's own under `KOMPILATOR_TARGET_TMPDIR`.
+//!   The envelope is the CLI's answer to `--json errors page`, changed only
+//!   where a step tests an altered field. The library, its functionality
+//!   ids and its program are read from the names module
 //!   (`crate::names::library`, `LIBRARY_ID`, `LIBRARY_PROGRAM`).
 //! - Rule 6: each refusal of the module (a text that is not whole, a value
 //!   left unnamed, an envelope that is not its cause's, an id declared in
@@ -28,12 +28,12 @@ use std::path::PathBuf;
 use std::process::Command;
 
 use dane::Value;
-use names::library::failures::{ENVELOPE_BUILD, ENVELOPE_BUILD_FAILURE_POINT_ABSENT};
+use names::library::failures::{self, ENVELOPE_BUILD, ENVELOPE_BUILD_FAILURE_POINT_ABSENT};
 use names::library::testing::{
-    answered_as, answered_whole, assert_whole, declared_causes, each_once, fill, fill_with, held, hole, listed, named, refusal_template,
-    whole, Cause, HOLE,
+    answered_as, answered_whole, assert_whole, declared_causes, declared_causes_with_args, each_once, fill, fill_with,
+    held, hole, listed, named, refusal_template, whole, Cause, HOLE,
 };
-use names::{LIBRARY_ID, LIBRARY_PROGRAM};
+use names::{ARGUMENTS, LIBRARY_ID, LIBRARY_PROGRAM};
 
 /// What `run` panicked with, which it must.
 fn refusal_of(run: impl FnOnce()) -> String {
@@ -48,11 +48,12 @@ fn refusal_of(run: impl FnOnce()) -> String {
 /// The library's command line run with `words` in a home of the case's own: its status, stdout
 /// and stderr.
 fn run(case: &str, words: &[&str]) -> (i32, String, String) {
-    let home = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("testing").join(format!("{case}-{}", std::process::id()));
+    let home = PathBuf::from(env!("KOMPILATOR_TARGET_TMPDIR")).join("testing").join(format!("{case}-{}", std::process::id()));
     std::fs::create_dir_all(&home).expect("the case's home is made");
-    let output = Command::new(crate::own_bin!(wisent-errors))
+    let output = Command::new(crate::library_bin!())
         .args(words)
         .env_clear()
+        .current_dir(&home)
         .env("HOME", &home)
         .env("TMPDIR", &home)
         .output()
@@ -130,56 +131,55 @@ fn hole_keeps_a_value_of_its_kind_and_names_both_kinds_otherwise() {
     assert_eq!(hole(&Value::Null, "string"), Value::from("{hole}: a string expected, a null found"));
 }
 
+const OPTION_VALUES: [(&str, &str); 4] = [
+    ("command", "errors page"),
+    ("quoted_option", "\"--json\""),
+    ("options", "none"),
+    ("usage", concat!(crate::library_program!(), " errors page")),
+];
+
+fn option_cause() -> &'static Cause {
+    named(declared_causes(crate::library_bin!()), &format!("{ARGUMENTS}/option-unknown"))
+}
+
+fn option_answer(case: &str) -> Value {
+    let (status, stdout, stderr) = run(case, &["--json", "errors", "page"]);
+    assert_eq!((status, stderr.as_str()), (2, ""), "{stdout}");
+    let answer: Value = dane::from_str(&stdout).expect("the CLI prints its refusal envelope");
+    assert_eq!(answer, dane::json!({
+        "cause": "option-unknown", "code": "refused", "exit": status,
+        "retryable": false, "sentence": option_sentence(), "fix": option_fix(),
+    }));
+    answer
+}
+
+fn option_sentence() -> String {
+    format!("reading the options of `{LIBRARY_PROGRAM} errors page`: \"--json\" is not an option the command takes; observed: its options are none")
+}
+
+fn option_fix() -> String {
+    format!("drop \"--json\", or write in its place an option the command takes, as in `{LIBRARY_PROGRAM} errors page`")
+}
+
 #[test]
 fn held_holds_a_refusal_whole_to_the_cause_its_program_lists_and_names_where_it_is_not() {
-    let causes = listed(&listing("held-listing"));
-    let cause = named(&causes, &format!("{LIBRARY_ID}.command.arguments/option-unknown"));
-    assert_eq!((cause.id(), cause.code(), cause.exit(), cause.usage()), ("option-unknown", "refused", 2, true));
-
-    let (status, stdout, stderr) = run("refused", &["errors", "page", "--json"]);
-    assert_eq!((status, stdout.as_str()), (cause.exit(), ""), "{stderr}");
-    let usage = format!("{LIBRARY_PROGRAM} errors page");
-    let values = [("command", "errors page"), ("quoted_option", "\"--json\""), ("options", "none"), ("usage", usage.as_str())];
-    let mut lines = stderr.lines();
-    let (sentence, fix) = (lines.next().expect("the refusal's sentence"), lines.next().expect("the refusal's fix"));
-    assert_whole(&format!("Error: {}", fill(&cause.sentence(), &values)), sentence);
-    assert_whole(&format!("fix: {}", fill(cause.fix(), &values)), fix);
-    assert_whole(&refusal_template(cause, &values), &format!("{}; fix: {}\n", &sentence["Error: ".len()..], &fix["fix: ".len()..]));
-
-    // The envelope a product prints of that refusal under --json, and each field held.
-    let answer = dane::json!({
-        "cause": cause.id(),
-        "code": cause.code(),
-        "exit": status,
-        "retryable": false,
-        "sentence": &sentence["Error: ".len()..],
-        "fix": &fix["fix: ".len()..],
-    });
+    let cause = option_cause();
+    let answer = option_answer("held");
+    let values = OPTION_VALUES;
     assert!(held(&answer, cause, &values));
-    answered_as("errors page --json", &answer, cause, &values);
-    answered_whole("errors page --json", &answer, std::slice::from_ref(cause));
-    let otherwise = |field: &str, value: Value| {
+    for (field, wrong) in [
+        ("exit", Value::from(1)),
+        ("retryable", Value::from(true)),
+        ("code", Value::from("config")),
+        ("detail", Value::from("more")),
+        ("fix", Value::from("run it again")),
+        ("sentence", Value::from("unrecognized option")),
+        ("cause", Value::from("command-absent")),
+    ] {
         let mut changed = answer.clone();
-        changed[field] = value;
-        changed
-    };
-    assert!(!held(&otherwise("exit", Value::from(1)), cause, &values), "an exit the cause does not declare");
-    assert!(!held(&otherwise("retryable", Value::from(true)), cause, &values), "a usage refusal is never retryable");
-    assert!(!held(&otherwise("code", Value::from("config")), cause, &values), "a code the cause does not declare");
-    assert!(!held(&otherwise("detail", Value::from("more")), cause, &values), "a field an envelope does not hold");
-    assert!(!held(&otherwise("fix", Value::from("run it again")), cause, &values), "a fix in other words");
-    let exited = otherwise("exit", Value::from(1));
-    assert_eq!(
-        refusal_of(|| answered_as("errors page --json", &exited, cause, &values)),
-        format!(
-            "errors page --json is not the refusal {} of {} whole: its exit is 1, and the cause declares {}\nit answered: {exited}\nexpected: {}\nfix: {}",
-            cause.id(),
-            cause.operation(),
-            cause.exit(),
-            fill(&cause.sentence(), &values),
-            fill(cause.fix(), &values)
-        )
-    );
+        changed[field] = wrong;
+        assert!(!held(&changed, cause, &values), "changed {field}: {changed}");
+    }
     // A value the test leaves out is named, never made a hole.
     assert_eq!(
         refusal_of(|| {
@@ -187,10 +187,61 @@ fn held_holds_a_refusal_whole_to_the_cause_its_program_lists_and_names_where_it_
         }),
         format!(
             "{:?} holds the placeholder(s) {{usage}} that {:?} gives no value for: give each its value, or {HOLE} where the run or a dependency decides it",
-            cause.fix(),
+            "drop {quoted_option}, or write in its place an option the command takes, as in `{usage}`",
             &values[..3]
         )
     );
+}
+
+#[test]
+fn answered_as_requires_the_declared_exit_and_words() {
+    let cause = option_cause();
+    let mut answer = option_answer("answered-as");
+    answered_as("--json errors page", &answer, cause, &OPTION_VALUES);
+    answer["exit"] = Value::from(1);
+    assert_eq!(
+        refusal_of(|| answered_as("--json errors page", &answer, cause, &OPTION_VALUES)),
+        format!(
+            "--json errors page is not the refusal option-unknown of {ARGUMENTS} whole: its exit is 1, and the cause declares 2\nit answered: {answer}\nexpected: {}\nfix: {}",
+            option_sentence(), option_fix()
+        )
+    );
+}
+
+#[test]
+fn answered_whole_requires_a_complete_sentence_even_without_known_values() {
+    let causes = declared_causes(crate::library_bin!());
+    let mut answer = option_answer("answered-whole");
+    answered_whole("--json errors page", &answer, causes);
+    // Unlike the final hole, the start of the sentence must match literally.
+    answer["sentence"] = Value::from(format!("unexpected: {}", option_sentence()));
+    let sentence = format!("reading the options of `{LIBRARY_PROGRAM} {{hole}}`: {{hole}} is not an option the command takes; observed: its options are {{hole}}");
+    let fix = "drop {hole}, or write in its place an option the command takes, as in `{hole}`";
+    assert_eq!(
+        refusal_of(|| answered_whole("--json errors page", &answer, causes)),
+        format!("--json errors page is not the refusal option-unknown of {ARGUMENTS} whole: its sentence is not, whole,\n{sentence}\nit answered: {answer}\nexpected: {sentence}\nfix: {fix}")
+    );
+}
+
+#[test]
+fn refusal_template_keeps_the_whole_line_and_its_line_break() {
+    let cause = option_cause();
+    let answer = option_answer("template");
+    let sentence = answer["sentence"].as_str().expect("the refusal's sentence");
+    let fix = answer["fix"].as_str().expect("the refusal's fix");
+    assert_eq!(refusal_template(cause, &OPTION_VALUES), format!("{sentence}; fix: {fix}\n"));
+    assert_eq!(
+        refusal_of(|| { refusal_template(cause, &OPTION_VALUES[..3]); }),
+        format!(
+            "{:?} holds the placeholder(s) {{usage}} that {:?} gives no value for: give each its value, or {HOLE} where the run or a dependency decides it",
+            format!("reading the options of `{LIBRARY_PROGRAM} {{command}}`: {{quoted_option}} is not an option the command takes; observed: its options are {{options}}; fix: drop {{quoted_option}}, or write in its place an option the command takes, as in `{{usage}}`"),
+            &OPTION_VALUES[..3]
+        )
+    );
+    let (status, stdout, stderr) = run("refused", &["errors", "page", "--json"]);
+    assert_eq!((status, stdout.as_str()), (2, ""), "{stderr}");
+    let cause_line = names::cause_line(ARGUMENTS, "option-unknown", "command");
+    assert_eq!(stderr, format!("Error: {sentence}\nfix: {fix}\n{cause_line}\n"));
 }
 
 #[test]
@@ -233,30 +284,32 @@ fn from_declaration_holds_a_dependency_declaration_as_its_program_would_list_it(
 }
 
 #[test]
-fn declared_causes_refuses_a_program_that_lists_nothing_with_its_words() {
-    // The crate's own command line prints JSON without being asked and takes no --json.
-    let bin = crate::own_bin!(wisent-errors);
-    let home = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("testing").join(format!("unlisted-{}", std::process::id()));
-    std::fs::create_dir_all(&home).expect("the case's home is made");
-    // The run declared_causes makes, in the environment it gives it, so its words are the ones its refusal quotes.
-    let ran = Command::new(bin)
-        .args(["--json", "errors", "list"])
-        .env_clear()
-        .env("HOME", &home)
-        .env("PATH", "/usr/bin:/bin")
-        .output()
-        .expect("the library's command line starts");
-    std::fs::remove_dir_all(&home).expect("the case's home is removed");
-    assert!(!ran.status.success(), "the command line refuses --json");
+fn declared_causes_discovers_the_catalogue_or_reports_why_the_program_refused() {
+    let operations = [
+        &failures::COMMAND_ARGUMENTS, &failures::COMMAND_PRODUCT, &failures::COMMAND_CHECK,
+        &failures::CLI_OUTPUT_READ_JSON, &failures::CLI_OUTPUT_PRINT, &failures::CLI_OUTPUT_DIAGNOSE,
+        &failures::ENVELOPE_BUILD, &failures::TELEMETRY_RECORD, &failures::TELEMETRY_CONSENT,
+        &failures::TELEMETRY_DELIVER, &failures::SUPPORT_REPORT, &failures::SUPPORT_STATUS,
+        &failures::TELEMETRY_EXPORT, &failures::TELEMETRY_STORE, &failures::SUPPORT_EXCHANGE,
+    ];
+    let expected: Vec<_> = operations.into_iter().flat_map(|operation| {
+        operation.causes.iter().map(move |cause| Cause::from_declaration(operation, cause, 1))
+    }).collect();
+    let discovered = declared_causes(crate::library_bin!());
+    assert_eq!(discovered, expected.as_slice());
+    let cause = named(discovered, "option-unknown");
+    assert_eq!((cause.operation(), cause.id(), cause.code(), cause.exit(), cause.usage(), cause.retryable()),
+               (ARGUMENTS, "option-unknown", "refused", 2, true, false));
+
+    // The same program under a command that takes no --json option must
+    // report its own refusal, not return the cached successful listing.
+    let bin = crate::library_bin!();
+    let cause_line = names::cause_line(ARGUMENTS, "option-unknown", "command");
     assert_eq!(
-        refusal_of(|| {
-            declared_causes(bin);
-        }),
+        refusal_of(|| { declared_causes_with_args(bin, &["errors", "page"]); }),
         format!(
-            "`{bin} --json errors list` ended {}: {}{}",
-            ran.status,
-            String::from_utf8_lossy(&ran.stdout),
-            String::from_utf8_lossy(&ran.stderr)
+            "`{bin} errors page --json errors list` ended exit status: 2; observed: Error: {}\nfix: {}\n{cause_line}\nfix: run the program with arguments that accept `--json errors list` and print its catalogue on standard output",
+            option_sentence(), option_fix()
         )
     );
 }

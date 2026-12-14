@@ -81,7 +81,7 @@ Started through: Rust `<product> telemetry flush`, Rust `Telemetry::flush`, Rust
 - **Observed state shown:** {queued} event(s) stay queued
 - **Fix:** nothing on this machine is to fix: the events are sent again on the next flush; a collector that keeps failing is reported with `{product} support report`, or from an app's Help → Report a Problem
 - **Class:** `infra_down`, exit 69
-- **Test:** Rust `tests/telemetry/delivery/reached.rs::telemetry_delivery_failing_keeps_the_events_with_the_collectors_own_failure`, Swift `tests/telemetry/swift/ReachedDeliveryTests.swift::test_telemetry_flush_keeps_the_events_a_collector_failing_on_its_side_did_not_take`
+- **Test:** Rust `tests/telemetry/delivery/reached.rs::telemetry_delivery_reached_refuses_what_it_cannot_do_and_does_the_rest`, Swift `tests/telemetry/swift/ReachedDeliveryTests.swift::test_telemetry_flush_keeps_the_events_a_collector_failing_on_its_side_did_not_take`
 
 <a id="wisent-errors-telemetry-deliver-collector-unreachable"></a>
 
@@ -155,6 +155,17 @@ Started through: run only by the functionalities that use it. Uses: none.
 - **Fix:** make {directory} writable by this user, or name a writable one with WISENT_TELEMETRY_HOME
 - **Class:** `config`, exit 1
 - **Test:** Rust `tests/telemetry/consent.rs::telemetry_level_keeps_the_answer_and_asks_before_dropping_waiting_events`, Swift `tests/telemetry/swift/ConsentAndStoreTests.swift::test_telemetry_set_keeps_the_answer_the_app_and_the_command_line_share`
+
+<a id="wisent-errors-telemetry-store-store-path-blocked"></a>
+
+### `wisent-errors.telemetry.store.store-path-blocked`
+
+- **What failed:** accessing {what} at {path}
+- **Cause:** a file stands where telemetry needs a directory
+- **Observed state shown:** {blocker} is not a directory; the operating system answered {error}
+- **Fix:** move {blocker} aside and create a directory there, or set WISENT_TELEMETRY_HOME to a writable directory
+- **Class:** `config`, exit 1
+- **Test:** Rust `tests/diagnosis/main.rs::doctor_tries_every_functionality_and_says_what_failed_and_its_fix`
 
 <a id="wisent-errors-telemetry-store-home-unset"></a>
 

@@ -37,6 +37,9 @@ fn main() -> ExitCode {
         .skip(1)
         .map(|word| word.to_string_lossy().into_owned())
         .collect();
+    if words == ["--version"] {
+        return say::print_text(concat!("wisent-errors ", env!("KOMPILATOR_PKG_VERSION")));
+    }
     let line = match arguments::read(words) {
         Ok(line) => line,
         Err(status) => return status,

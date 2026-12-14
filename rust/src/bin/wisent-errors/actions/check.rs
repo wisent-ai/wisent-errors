@@ -134,7 +134,15 @@ fn doctor_held(listing: &Input, findings: &Input, text: bool) -> Result<ExitCode
     for (index, item) in findings.list(&document, "the list of findings `doctor --json` prints")?.iter().enumerate() {
         let place = format!("finding {}", index + 1);
         let item = findings.object(item, &place, "an object naming its \"operation\"")?;
-        checked.push(findings.text(item, &place, "operation")?);
+        let operation = findings.text(item, &place, "operation")?;
+        if item["state"] == "fails" {
+            let point = findings.text(item, &place, "failure_point")?;
+            let code = findings.text(item, &place, "error_code")?;
+            if let Err(refused) = diagnosis::explanation(operation, point, code, item["detail"].as_str(), item["remedy"].as_str()) {
+                return Err(say::refuse(&own::CLI_OUTPUT_DIAGNOSE, refused.cause, &refused.values()));
+            }
+        }
+        checked.push(operation);
     }
     // A finding of a functionality the catalogue does not declare is held to
     // it as a check of one it does not list.
